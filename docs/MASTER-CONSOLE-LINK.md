@@ -3,7 +3,10 @@
 The website builder serves `GET /link/v1/bots`. It shows which bots are live and which have stopped.
 Only callers that sign with `BOT_SHARED_KEY` (from Google Cloud Secret Manager) get an answer.
 
-## Paste this into the Master Bot Console app in AI Studio
+## Paste into the Master Bot Console
+The current version, covering every platform, is in the architecture repo: `console/CONSOLE-PROMPT.md`.
+
+## Older version (website builder only)
 
 ```
 FIX ONLY. Connect to the website builder bot status using this exact protocol. Do not change the design.
