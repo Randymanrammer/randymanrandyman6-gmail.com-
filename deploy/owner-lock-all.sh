@@ -14,7 +14,7 @@ if gcloud run services describe $S --region $R >/dev/null 2>&1; then
     echo "SKIPPED website builder: Google sign-in (FIREBASE_API_KEY, FIREBASE_PROJECT_ID) is not set,"
     echo "so the new lock would keep you out too. Nothing changed there."
   else
-    rm -rf ~/ios-lock && git clone -q -b ccr-4055601e-b8yt00 https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git ~/ios-lock
+    rm -rf ~/ios-lock && git clone -q -b ccr-ec0307f1-4oxyza https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git ~/ios-lock
     # Signing key for the Master Bot Console link: made once, only in Secret Manager.
     gcloud secrets describe BOT_SHARED_KEY >/dev/null 2>&1 || openssl rand -hex 32 | tr -d '\n' | gcloud secrets create BOT_SHARED_KEY --data-file=- --quiet >/dev/null
     # Code + new key + alert address only. Keeps every other setting. No Stripe changes.
@@ -29,7 +29,7 @@ fi
 
 # ---- 2. Cotexcontent bot ----
 if gcloud run services describe cotexcontent-bot --region $R >/dev/null 2>&1; then
-  rm -rf ~/cotex-lock && git clone -q -b ccr-4055601e-b8yt00 https://github.com/Randymanrammer/Cotexcontent-bot.claud.git ~/cotex-lock
+  rm -rf ~/cotex-lock && git clone -q -b ccr-ec0307f1-4oxyza https://github.com/Randymanrammer/Cotexcontent-bot.claud.git ~/cotex-lock
   (cd ~/cotex-lock && bash deploy.sh)
 else
   echo "SKIPPED Cotexcontent bot: not found in $P/$R."
