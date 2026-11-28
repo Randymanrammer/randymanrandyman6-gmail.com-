@@ -12,5 +12,9 @@ else
   echo "New key added (old one still accepted)."
 fi
 unset CUR
-gcloud run services update $S --region $R --update-secrets BOT_SHARED_KEY=BOT_SHARED_KEY:latest --quiet >/dev/null
-echo "Builder restarted with the new key. Redeploy the other services, then run: bash rotate-bot-key.sh finish"
+for SV in $S cotexcontent-bot; do
+  if gcloud run services describe $SV --region $R >/dev/null 2>&1; then
+    gcloud run services update $SV --region $R --update-secrets BOT_SHARED_KEY=BOT_SHARED_KEY:latest --quiet >/dev/null && echo "Restarted $SV with the new key."
+  fi
+done
+echo "Also restart the Master Bot Console (redeploy it in AI Studio). Then run: bash rotate-bot-key.sh finish"
