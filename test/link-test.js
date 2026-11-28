@@ -25,8 +25,8 @@ const check = (name, ok, extra = '') => { ok ? pass++ : fail++; console.log(`${o
 
   // one bot ran fine just now, one failed, the rest never ran
   const now = new Date().toISOString();
-  await store.add('botruns', { bot: 'uptime', startedAt: now, finishedAt: now, ok: true });
-  await store.add('botruns', { bot: 'security', startedAt: now, finishedAt: now, ok: false });
+  await store.set('botlast', 'uptime', { bot: 'uptime', startedAt: now, finishedAt: now, ok: true });
+  await store.set('botlast', 'security', { bot: 'security', startedAt: now, finishedAt: now, ok: false });
 
   const a = signed();
   let r = await fetch(base + P, { headers: a.headers });

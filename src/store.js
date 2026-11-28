@@ -6,6 +6,8 @@ function newId(prefix) {
   return prefix + '_' + crypto.randomBytes(9).toString('base64url');
 }
 
+const pick = (d, field) => field.split('.').reduce((o, k) => (o == null ? o : o[k]), d);
+
 class MemoryStore {
   constructor() { this.cols = new Map(); }
   _c(col) { if (!this.cols.has(col)) this.cols.set(col, new Map()); return this.cols.get(col); }
@@ -20,7 +22,21 @@ class MemoryStore {
   // Create only if the id is free. Returns true if this call created it.
   async claim(col, id, data) { if (this._c(col).has(id)) return false; await this.set(col, id, data); return true; }
   async where(col, field, value) {
-    return [...this._c(col).values()].filter((d) => d[field] === value).map((d) => structuredClone(d));
+    return [...this._c(col).values()].filter((d) => pick(d, field) === value).map((d) => structuredClone(d));
+  }
+  // Rows where field >= value (ISO times sort as text).
+  async since(col, field, value) {
+    return [...this._c(col).values()].filter((d) => pick(d, field) >= value).map((d) => structuredClone(d));
+  }
+  // Atomic counters: base fields set if missing, then each "a.b" path in incs is added to.
+  async incr(col, id, base, incs) {
+    const cur = this._c(col).get(id) || { ...structuredClone(base), id };
+    for (const [path, n] of Object.entries(incs)) {
+      const ks = path.split('.'); const last = ks.pop();
+      const o = ks.reduce((a, k) => (a[k] ??= {}), cur);
+      o[last] = (o[last] || 0) + n;
+    }
+    this._c(col).set(id, cur);
   }
   async all(col, { orderBy, desc, limit } = {}) {
     let rows = [...this._c(col).values()].map((d) => structuredClone(d));
@@ -45,6 +61,20 @@ class FirestoreStore {
   async where(col, field, value) {
     const q = await this.db.collection(col).where(field, '==', value).get();
     return q.docs.map((d) => ({ ...d.data(), id: d.id }));
+  }
+  async since(col, field, value) {
+    const q = await this.db.collection(col).where(field, '>=', value).get();
+    return q.docs.map((d) => ({ ...d.data(), id: d.id }));
+  }
+  async incr(col, id, base, incs) {
+    const { FieldValue } = require('@google-cloud/firestore');
+    const data = { ...base, id };
+    for (const [path, n] of Object.entries(incs)) {
+      const ks = path.split('.'); const last = ks.pop();
+      const o = ks.reduce((a, k) => (a[k] ??= {}), data);
+      o[last] = FieldValue.increment(n);
+    }
+    await this.db.collection(col).doc(id).set(data, { merge: true });
   }
   async all(col, { orderBy, desc, limit } = {}) {
     let q = this.db.collection(col);

@@ -20,6 +20,12 @@ ${bodyHtml}
 <p style="font-size:12px;color:#666">${foot}</p></div>`;
 }
 
+// Plain-text copy of every email (better delivery, readable everywhere).
+function plain(html) {
+  return String(html).replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, '$2 ($1)').replace(/<(br|\/p|\/li|\/h\d|hr)[^>]*>/gi, '\n').replace(/<li[^>]*>/gi, '- ')
+    .replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
+}
+
 async function sendEmail({ to, subject, html, kind, marketing = false, unsubscribeUrl = '' }) {
   const record = { to, subject, kind: kind || 'general', at: new Date().toISOString(), status: 'pending' };
   if (marketing && !config.secret('BUSINESS_MAILING_ADDRESS')) {
@@ -42,7 +48,7 @@ async function sendEmail({ to, subject, html, kind, marketing = false, unsubscri
     const r = await fetch((process.env.RESEND_BASE_URL || 'https://api.resend.com') + '/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: config.emailFrom, to: [to], subject, html: layout(html, { marketing, unsubscribeUrl }),
+      body: JSON.stringify({ from: config.emailFrom, to: [to], subject, html: layout(html, { marketing, unsubscribeUrl }), text: plain(layout(html, { marketing, unsubscribeUrl })), reply_to: config.ownerEmail,
         ...(marketing && unsubscribeUrl ? { headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) }),
     });
     record.status = r.ok ? 'sent' : `failed: HTTP ${r.status}`;
@@ -53,4 +59,4 @@ async function sendEmail({ to, subject, html, kind, marketing = false, unsubscri
   return record;
 }
 
-module.exports = { sendEmail, esc };
+module.exports = { sendEmail, esc, plain };

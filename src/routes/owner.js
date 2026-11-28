@@ -67,17 +67,24 @@ async function deleteMember(approval, ownerEmail) {
   await oracle(ownerEmail, 'account.deleted', { member: m.id, approval: approval.id });
 }
 
+// A member's Oracle entries, by indexed queries (never a full scan).
+async function memberLog(m, limit) {
+  const rows = [...await store.where('oracle', 'who', m.email), ...await store.where('oracle', 'details.member', m.id), ...await store.where('oracle', 'details.email', m.email)];
+  const seen = new Set();
+  return rows.filter((r) => !seen.has(r.id) && seen.add(r.id)).sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, limit);
+}
+
 function mount(app, { wrap }) {
   const O = auth.requireOwner;
 
   app.get('/owner', O, wrap(async (req, res) => {
     const q = String(req.query.q || '').trim().toLowerCase();
     const [members, approvals, log, runs, flags, tickets, nums] = await Promise.all([
-      store.all('members'), store.all('approvals'), recent(40), store.all('botruns'), store.all('flags'), store.all('support'), liveNumbers().catch(() => null),
+      store.all('members'), store.all('approvals'), recent(40), Promise.all(Object.keys(bots.SCHEDULE).map(bots.lastRun)), store.all('flags'), store.all('support'), liveNumbers().catch(() => null),
     ]);
     const pend = approvals.filter((a) => a.status === 'pending').sort((a, b) => (a.requestedAt < b.requestedAt ? 1 : -1));
     const found = q ? members.filter((m) => m.email.includes(q) || m.id.toLowerCase().includes(q)) : members.slice(-20).reverse();
-    const lastRun = (b) => runs.filter((r) => r.bot === b && r.finishedAt).sort((x, y) => (x.startedAt < y.startedAt ? 1 : -1))[0];
+    const lastRun = (b) => runs[Object.keys(bots.SCHEDULE).indexOf(b)];
     const label = { refund: 'Refund', payout: 'Referral payout (bill credit)', delete: 'Account deletion', governor: 'Governor review' };
     res.send(page('Admin Command Center', `<h1>Admin Command Center</h1>
 <p class="mut">Stripe: ${billing.connected() ? (billing.isTestMode() ? 'TEST mode' : '<b class="bad">LIVE mode</b>') : 'Not connected'}</p>
@@ -149,7 +156,7 @@ ${tickets.filter((t) => t.status === 'open').length ? `<div class="card"><h2 sty
     const m = await store.get('members', req.params.id);
     if (!m) return res.status(404).send(page('Not found', '<p>Not found</p>', { user: req.user }));
     const ss = await store.where('sites', 'memberId', m.id);
-    const log = (await store.all('oracle')).filter((l) => l.who === m.email || l.details?.member === m.id).sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 40);
+    const log = await memberLog(m, 40);
     res.send(page('Member', `<h1>${esc(m.email)}</h1><p class="mut">Read-only view</p><div class="card"><table>${['status', 'subscriptionStatus', 'cancelAtPeriodEnd', 'extraSitesBilled', 'createdAt', 'stripeCustomerId', 'referredBy'].map((k) => `<tr><th>${k}</th><td>${esc(String(m[k] ?? ''))}</td></tr>`).join('')}</table></div>
 <div class="card"><h2 style="margin-top:0">Sites</h2>${ss.map((s) => `<div class="card"><b>${esc(s.details?.businessName)}</b> (${esc(s.slug)}) - ${s.archived ? 'removed' : s.ownerPaused ? '<span class="warn">paused by owner</span>' : s.published ? 'published' : 'draft'} · <a href="/owner/sites/${esc(s.id)}/preview" target="_blank">Preview</a>
 ${s.archived ? '' : `<form method="post" action="/owner/sites/${esc(s.id)}/pause" class="row"><input name="reason" required maxlength="300" placeholder="Reason (logged)" aria-label="Reason" style="max-width:320px"><button class="sec sm">${s.ownerPaused ? 'Unpause' : 'Pause'}</button></form>`}${s.ownerPauseReason ? `<p class="mut small">Last: ${esc(s.ownerPauseReason)}</p>` : ''}</div>`).join('') || '<p class="mut">No sites.</p>'}</div>
@@ -229,11 +236,11 @@ ${n.map((x) => `<div class="card"><b>${esc(x.title)}</b> <span class="mut small"
 
   // Item 100: public status page.
   app.get('/status', wrap(async (req, res) => {
-    const runs = await store.all('botruns');
-    const days = (await store.all('uptime_days')).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 7);
+    const days = (await store.since('uptime_days', 'day', new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10))).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 7);
     const checks = days.reduce((a, d) => a + (d.platformChecks || 0), 0);
     const ok = days.reduce((a, d) => a + (d.platformOk || 0), 0);
-    const up = (b) => { const r = runs.filter((x) => x.bot === b && x.finishedAt).sort((x, y) => (x.startedAt < y.startedAt ? 1 : -1))[0]; return r ? { ok: r.ok, at: r.startedAt } : null; };
+    const ups = { uptime: await bots.lastRun('uptime'), backup: await bots.lastRun('backup') };
+    const up = (b) => (ups[b] ? { ok: ups[b].ok, at: ups[b].startedAt } : null);
     const sitesUp = (await store.all('uptime'));
     const rows = [['Website builder & dashboard', { ok: true, at: new Date().toISOString() }], ['Member sites', sitesUp.length ? { ok: sitesUp.every((s) => s.up), at: sitesUp.map((s) => s.lastCheck).sort().pop() } : null], ['Uptime monitor', up('uptime')], ['Daily backups', up('backup')], ['Payments', billing.connected() ? { ok: true, at: new Date().toISOString() } : null]];
     res.setHeader('Cache-Control', 'public, max-age=60');
@@ -242,4 +249,4 @@ ${n.map((x) => `<div class="card"><b>${esc(x.title)}</b> <span class="mut small"
   }));
 }
 
-module.exports = { mount, liveNumbers, taxes, deleteMember };
+module.exports = { mount, liveNumbers, taxes, deleteMember, memberLog };

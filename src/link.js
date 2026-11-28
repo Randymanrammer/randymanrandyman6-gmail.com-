@@ -59,10 +59,10 @@ function sendSigned(res, path, nonce, obj) {
 
 // Live = last run finished OK and on time. Anything else = stopped.
 async function botStatus(now = Date.now()) {
-  const { SCHEDULE } = require('./bots');
-  const runs = await store.all('botruns');
-  return Object.entries(SCHEDULE).map(([name, everyMins]) => {
-    const last = runs.filter((r) => r.bot === name && r.finishedAt).sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))[0];
+  const { SCHEDULE, lastRun } = require('./bots');
+  const lasts = await Promise.all(Object.keys(SCHEDULE).map(lastRun));
+  return Object.entries(SCHEDULE).map(([name, everyMins], i) => {
+    const last = lasts[i];
     if (!last) return { name, status: 'stopped', reason: 'never ran', everyMins, lastRun: null };
     const late = now - new Date(last.startedAt).getTime() > everyMins * 1.5 * 60e3 + 5 * 60e3;
     const status = last.ok && !late ? 'live' : 'stopped';

@@ -145,7 +145,7 @@ ${l.reply ? `<p class="mut">You replied ${esc(new Date(l.reply.at).toLocaleStrin
     const last30 = rows.filter((r) => r.day >= day(Date.now() - 30 * 864e5));
     const visits = last30.reduce((a, r) => a + r.visits, 0);
     const pages = {};
-    for (const r of last30) for (const [k, v] of Object.entries(r.pages)) pages[k] = (pages[k] || 0) + v;
+    for (const r of last30) for (const [k, v] of Object.entries(r.pages || {})) pages[k] = (pages[k] || 0) + v;
     const leads = (await store.where('leads', 'siteId', s.id)).filter((l) => !l.spam && l.at >= new Date(Date.now() - 30 * 864e5).toISOString()).length;
     const ps = s.pagespeed;
     const max = Math.max(1, ...last30.map((r) => r.visits));
@@ -216,7 +216,7 @@ ${mine.length ? '' : `<form method="post" action="/sites/${s.id}/domain"><label 
   app.get('/profile', ...M, wrap(async (req, res) => {
     const m = req.member;
     const all = await store.where('sites', 'memberId', m.id);
-    const log = (await store.all('oracle')).filter((l) => l.who === m.email || l.details?.member === m.id || l.details?.email === m.email).sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 50);
+    const log = await require('./owner').memberLog(m, 50);
     res.send(page('Profile', `<h1>Your profile</h1><div class="card"><p><b>${esc(m.email)}</b><br>Member since ${esc((m.createdAt || '').slice(0, 10))} · ${esc(m.status)}</p></div>
 <div class="card"><h2 style="margin-top:0">All your sites</h2><ul>${all.map((s) => `<li><b>${esc(s.details.businessName)}</b> (${esc(s.slug)})${s.archived ? ' - removed (kept)' : ''}<br>${siteLinks(s)}</li>`).join('')}</ul></div>
 <div class="card"><h2 style="margin-top:0">Activity</h2><div class="scroll"><table>${log.map((l) => `<tr><td>${esc(l.when.slice(0, 16).replace('T', ' '))}</td><td>${esc(l.what)}</td></tr>`).join('')}</table></div></div>`, { user: req.user }));

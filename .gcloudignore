@@ -1,0 +1,9 @@
+# Keep deploys small and fast: only what the app needs runs on Cloud Run.
+.git
+.gitignore
+node_modules/
+test/
+docs/
+*.md
+.env
+.env.*

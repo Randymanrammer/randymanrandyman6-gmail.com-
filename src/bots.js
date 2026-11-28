@@ -15,6 +15,8 @@ const SCHEDULE = { uptime: 5, backup: 1440, security: 60, payments: 1440, meta: 
 const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const owner = (subject, html, kind = 'owner_alert') => sendEmail({ to: config.ownerEmail, kind, subject, html });
 
+const lastRun = (name) => store.get('botlast', name);
+
 async function liveSites() {
   const out = [];
   for (const s of await store.all('sites')) {
@@ -39,7 +41,8 @@ async function uptime() {
   let platformOk = false;
   try { platformOk = (await fetch(config.baseUrl + '/healthz', { signal: AbortSignal.timeout(10000) })).ok; } catch {}
   agg.platformChecks++; if (platformOk) agg.platformOk++;
-  for (const { site } of await liveSites()) {
+  // Checks up to 8 sites at a time so a slow site can't hold up the rest.
+  const checkOne = async ({ site }) => {
     let ok = false, code = 0;
     try { const r = await fetch(siteUrl(site), { signal: AbortSignal.timeout(10000), headers: { 'user-agent': 'ios-uptime-bot' } }); code = r.status; ok = r.ok; } catch { code = 0; }
     const prev = (await store.get('uptime', site.id)) || { siteId: site.id, fails: 0 };
@@ -52,7 +55,9 @@ async function uptime() {
     if (ok && prev.alerted) { await owner(`Site back up: ${site.slug}`, `<p>${esc(site.slug)} is loading again.</p>`); await oracle('bot:uptime', 'site.up', { site: site.id }); }
     await store.set('uptime', site.id, cur);
     agg.checks++; if (ok) { agg.ok++; up++; } else down++;
-  }
+  };
+  const all = await liveSites();
+  for (let i = 0; i < all.length; i += 8) await Promise.all(all.slice(i, i + 8).map(checkOne));
   await store.set('uptime_days', today, agg);
   return { platformOk, up, down };
 }
@@ -67,8 +72,8 @@ async function backup(now = Date.now()) {
     saved++;
   }
   let restoreTest = null;
-  const last = (await store.all('botruns')).filter((r) => r.bot === 'backup' && r.summary?.restoreTest).sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))[0];
-  if (!last || now - new Date(last.startedAt).getTime() > 6.5 * 864e5) {
+  const lastTest = await store.get('bot_state', 'backup_restore_test');
+  if (!lastTest || now - new Date(lastTest.at).getTime() > 6.5 * 864e5) {
     const all = (await store.all('backups')).filter((b) => b.day === d);
     if (all.length) {
       const b = all[crypto.randomInt(all.length)];
@@ -78,6 +83,7 @@ async function backup(now = Date.now()) {
         const html = require('./render').renderPage({ details: {} }, doc, doc.pages[0], { base: '/', template: t, preview: true });
         restoreTest = { ok: html.includes('</html>') && doc.pages.length === b.doc.pages.length, site: b.siteId };
       } catch (e) { restoreTest = { ok: false, site: b.siteId, error: e.message }; }
+      await store.set('bot_state', 'backup_restore_test', { at: new Date(now).toISOString(), ...restoreTest });
       if (!restoreTest.ok) await owner('Backup test-restore FAILED', `<p>Site ${esc(b.siteId)}: ${esc(restoreTest.error || 'mismatch')}</p>`);
     }
   }
@@ -230,7 +236,7 @@ async function cost() {
 // ---------- 97 Daily owner email ----------
 async function owner_digest(now = Date.now()) {
   const since = new Date(now - 864e5).toISOString();
-  const log = (await store.all('oracle')).filter((l) => l.when >= since);
+  const log = await store.since('oracle', 'when', since);
   const n = (w) => log.filter((l) => l.what === w);
   const joined = n('member.joined'), cancels = n('member.cancel.requested'), failed = n('payment.failed');
   const down = (await store.all('uptime')).filter((u) => !u.up);
@@ -271,13 +277,16 @@ ${aiNews.length ? `<h2>AI news</h2><ul>${aiNews.map((n) => `<li><b>${esc(n.title
 
 // ---------- 80 Supervisor (no zombie bots; backup twin takes over) ----------
 async function supervisor(now = Date.now()) {
-  const runs = await store.all('botruns');
   const late = [];
   for (const [bot, mins] of Object.entries(SCHEDULE)) {
     if (bot === 'supervisor') continue;
-    const last = runs.filter((r) => r.bot === bot && r.finishedAt).sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))[0];
-    const stuck = runs.find((r) => r.bot === bot && !r.finishedAt && now - new Date(r.startedAt).getTime() > 30 * 60e3 && !r.abandoned);
-    if (stuck) await store.update('botruns', stuck.id, { abandoned: true, abandonedAt: new Date(now).toISOString() });
+    const last = await store.get('botlast', bot);
+    const running = await store.get('botrunning', bot);
+    const stuck = running?.runId && now - new Date(running.startedAt).getTime() > 30 * 60e3 ? running : null;
+    if (stuck) {
+      await store.update('botruns', stuck.runId, { abandoned: true, abandonedAt: new Date(now).toISOString() });
+      await store.set('botrunning', bot, { bot, runId: null, startedAt: null, by: null });
+    }
     const first = (await store.get('bot_registry', bot))?.firstSeen;
     const ref = last ? new Date(last.startedAt).getTime() : first ? new Date(first).getTime() : now;
     if (!first) await store.set('bot_registry', bot, { bot, firstSeen: new Date(now).toISOString() });
@@ -298,11 +307,16 @@ async function run(name, by = 'scheduler') {
   if (!fn) throw Object.assign(new Error('unknown bot'), { status: 404 });
   const startedAt = new Date().toISOString();
   const id = await store.add('botruns', { bot: name, by, startedAt, finishedAt: null, ok: null });
+  await store.set('botrunning', name, { bot: name, runId: id, startedAt, by });
   let summary, ok = true;
   try { summary = await fn(); } catch (e) { ok = false; summary = { error: e.message }; }
-  await store.update('botruns', id, { finishedAt: new Date().toISOString(), ok, summary });
+  const finishedAt = new Date().toISOString();
+  await store.update('botruns', id, { finishedAt, ok, summary });
+  // One small "last run" record per bot, so status checks never scan the whole history.
+  await store.set('botlast', name, { bot: name, runId: id, by, startedAt, finishedAt, ok, summary });
+  await store.set('botrunning', name, { bot: name, runId: null, startedAt: null, by: null });
   await oracle('bot:' + name, 'bot.ran', { ok, by, ...(summary && typeof summary === 'object' ? summary : {}) });
   return { bot: name, ok, summary };
 }
 
-module.exports = { run, BOTS, SCHEDULE, indexNowKey, unsubToken, liveSites };
+module.exports = { run, lastRun, BOTS, SCHEDULE, indexNowKey, unsubToken, liveSites };

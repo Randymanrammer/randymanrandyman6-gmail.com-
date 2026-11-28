@@ -22,12 +22,9 @@ function canonicalFor(site, host) {
 async function countVisit(site, slug, req) {
   if (BOT_UA.test(req.headers['user-agent'] || '') || req.query.preview) return;
   const day = new Date().toISOString().slice(0, 10);
-  const id = `${site.id}_${day}`;
-  const cur = (await store.get('stats', id)) || { siteId: site.id, memberId: site.memberId, day, visits: 0, pages: {} };
-  cur.visits++;
-  const k = slug || 'home';
-  cur.pages[k] = (cur.pages[k] || 0) + 1;
-  await store.set('stats', id, cur);
+  const k = (slug || 'home').replace(/[^a-z0-9-]/g, '_').slice(0, 40) || 'home';
+  // Atomic: two visitors at the same moment both get counted.
+  await store.incr('stats', `${site.id}_${day}`, { siteId: site.id, memberId: site.memberId, day }, { visits: 1, [`pages.${k}`]: 1 });
 }
 
 const urlencoded = express.urlencoded({ extended: false, limit: '50kb' });
