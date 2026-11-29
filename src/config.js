@@ -4,7 +4,12 @@
 const SECRET_NAMES = [
   'STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_WEBHOOK_SECRET',
   'GEMINI_API_KEY', 'RESEND_API_KEY', 'GITHUB_TOKEN', 'CRON_SECRET',
-  'TOKEN_ENCRYPTION_KEY', 'BUSINESS_MAILING_ADDRESS',
+  'TOKEN_ENCRYPTION_KEY', 'BUSINESS_MAILING_ADDRESS', 'BOT_SHARED_KEY',
+];
+
+// Plain (non-secret) Cloud Run settings. Missing ones only switch off their feature.
+const OPTIONAL_SETTINGS = [
+  'BASE_URL', 'OWNER_EMAIL', 'FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID', 'SUBDOMAINS_LIVE', 'LB_IP', 'PAGESPEED_API_KEY',
 ];
 
 function val(name) {
@@ -16,7 +21,11 @@ function val(name) {
 const config = {
   businessName: 'Instant Online Success LLC',
   brand: 'Instant Online Success',
-  ownerEmail: (process.env.OWNER_EMAIL || 'randymanrandyman6@gmail.com').toLowerCase(),
+  // Owner console lock. Only the Google account whose address hashes to this value is the owner.
+  // Fixed in code on purpose: changing a setting can't hand the console to someone else.
+  ownerEmailSha256: 'bd204da868f925fdc724ad76b0ba3cee681f17e3a7895dad9b2ead78d75d4b54',
+  // Where owner alerts are sent. Set by the deploy script from the Cloud Shell login.
+  ownerEmail: (process.env.OWNER_EMAIL || '').trim().toLowerCase(),
   domain: process.env.DOMAIN || 'success-domain.com',
   baseUrl: (process.env.BASE_URL || 'http://localhost:8080').replace(/\/$/, ''),
   emailFrom: process.env.EMAIL_FROM || 'Instant Online Success <hello@success-domain.com>',
@@ -35,9 +44,10 @@ const config = {
   secret: val,
   has: (name) => !!val(name),
   SECRET_NAMES,
+  OPTIONAL_SETTINGS,
 };
 
 config.disclosure =
-  '$4.99 today, then $100.00/month starting 30 days later, plus $25/month per site after 3. Cancel anytime online.';
+  '$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.';
 
 module.exports = config;

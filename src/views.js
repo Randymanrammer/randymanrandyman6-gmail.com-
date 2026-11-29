@@ -63,7 +63,7 @@ function home({ stripeConnected, user, ref }) {
   <form method="post" action="/checkout" id="go">
     <label for="email">Email (optional, Stripe will ask if blank)</label>
     <input id="email" name="email" type="email" autocomplete="email">${ref ? `<input type="hidden" name="ref" value="${esc(ref)}"><p class="mut small">A member referred you.</p>` : ''}
-    <label class="check"><input type="checkbox" name="agree" value="yes" id="agree"> <span>I agree: ${esc(config.disclosure)} See the <a href="/legal/terms">Terms</a>, <a href="/legal/refunds">Refund &amp; cancel policy</a> and <a href="/legal/privacy">Privacy policy</a>.</span></label>
+    <label class="check"><input type="checkbox" name="agree" value="yes" id="agree" required> <span>I agree: ${esc(config.disclosure)} See the <a href="/legal/terms">Terms</a>, <a href="/legal/refunds">Refund &amp; cancel policy</a> and <a href="/legal/privacy">Privacy policy</a>.</span></label>
     <p><button id="start" type="submit" disabled>Get Started</button></p>
   </form>
   <script>document.getElementById('agree').addEventListener('change',e=>{document.getElementById('start').disabled=!e.target.checked})</script>`

@@ -15,3 +15,6 @@ Deploy (paste into Cloud Shell, in order):
 Optional settings (Cloud Run environment variables, not secrets):
 `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID` (Google sign-in), `BUILD_RECORDS_REPO`, `AI_MONTHLY_CREDITS` (300),
 `AI_BUDGET_USD` (50), `REFERRAL_CREDIT_CENTS` (2500), `TAX_SET_ASIDE_PCT` (25), `PAGESPEED_API_KEY`.
+
+Can't get the sign-in email yet? Paste `deploy/owner-signin-link.sh` into Cloud Shell for a one-time sign-in link
+(it signs you in to your member dashboard; the owner console still needs Google sign-in as the owner).

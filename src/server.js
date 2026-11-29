@@ -49,6 +49,19 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const actor = (req) => req.user?.email || 'visitor';
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+// Health check: site name, up, and the NAMES (never values) of keys that are missing.
+app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const missing = config.SECRET_NAMES.filter((n) => !config.has(n));
+  const optional = config.OPTIONAL_SETTINGS.filter((n) => !process.env[n]);
+  res.json({
+    name: config.brand, site: config.domain, ok: true, up: true, store: config.store,
+    stripeMode: billing.connected() ? (billing.isTestMode() ? 'test' : 'live') : 'not connected',
+    missingKeys: missing, missingOptionalSettings: optional, time: new Date().toISOString(),
+  });
+});
+app.get('/privacy', (_req, res) => res.redirect(301, '/legal/privacy'));
+app.get('/terms', (_req, res) => res.redirect(301, '/legal/terms'));
 app.get('/', (req, res) => res.send(home({ stripeConnected: billing.connected(), user: req.user, ref: require('./referrals').validCode(req.query.ref) ? String(req.query.ref) : '' })));
 
 // ---------- Signup ----------
@@ -58,19 +71,34 @@ app.post('/checkout', wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).send(page('Check email', '<p>That email looks wrong.</p><p><a href="/">Back</a></p>'));
   const existing = email ? await billing.memberByEmail(email) : null;
-  if (existing && existing.status !== 'ended') return res.send(page('Already a member', '<p>You already have a membership. <a href="/login">Sign in</a>.</p>'));
-  const session = await billing.createCheckout({ email, member: existing && existing.status === 'ended' ? existing : null, ref: req.body.ref });
+  // The public form only ever starts a NEW signup ($4.99 today, 30-day start).
+  // Former members rejoin from their dashboard, where the rejoin price is shown.
+  if (existing) return res.send(page('Already a member', `<p>That email already has a membership${existing.status === 'ended' ? ' that ended. <a href="/login">Sign in</a> to rejoin from your dashboard.' : '. <a href="/login">Sign in</a>.'}</p>`));
+  const session = await billing.createCheckout({ email, ref: req.body.ref });
   res.redirect(303, session.url);
 }));
 
+// Stripe sends people here after paying. This page NEVER turns a membership
+// on: only the signature-checked Stripe webhook does. It only signs in a
+// member the webhook already created for this exact checkout.
 app.get('/welcome', wrap(async (req, res) => {
   if (!billing.connected()) return res.redirect('/');
   const id = String(req.query.session_id || '');
   if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(id)) return res.redirect('/');
   const cs = await billing.stripe().checkout.sessions.retrieve(id); // verified server-side with Stripe
   if (cs.status !== 'complete' || !cs.subscription) return res.send(page('Not finished', '<p>Checkout is not complete yet.</p><p><a href="/">Back</a></p>'));
-  const m = await billing.syncSubscription(await billing.stripe().subscriptions.retrieve(cs.subscription), 'stripe:checkout-return');
-  auth.startSession(res, m.email);
+  const custId = typeof cs.customer === 'string' ? cs.customer : cs.customer?.id;
+  const m = custId ? await billing.memberByCustomer(custId) : null;
+  const fresh = Date.now() / 1000 - cs.created < 3600; // old /welcome links can't be reused to sign in
+  if (!m && fresh) {
+    res.setHeader('Refresh', '3');
+    return res.send(page('Setting up', '<p>Payment received. Setting up your membership (this takes a few seconds)...</p><p class="mut small">This page refreshes by itself.</p>'));
+  }
+  const subId = typeof cs.subscription === 'string' ? cs.subscription : cs.subscription?.id;
+  if (!m || !fresh || m.stripeCustomerId !== custId || m.subscriptionId !== subId || m.email === config.ownerEmail) {
+    return res.send(page('Payment received', `<p>${m ? 'Your payment went through.' : 'Your payment went through, but that email already belongs to another account. We will contact you.'}</p><p><a href="/login">Sign in with an emailed link</a> to reach your dashboard.</p>`));
+  }
+  auth.startSession(res, m.email, 'checkout');
   res.redirect(303, '/dashboard?welcome=1');
 }));
 
@@ -85,7 +113,7 @@ ${require('./firebase').configured() ? `<hr><button class="sec" id="gbtn" type="
 app.post('/login', require('./security').rateLimit('login', 5, 10 * 60e3), wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const m = await billing.memberByEmail(email);
-  if ((m || email === config.ownerEmail) && config.has('TOKEN_ENCRYPTION_KEY')) {
+  if (m && config.has('TOKEN_ENCRYPTION_KEY')) { // owner signs in with Google only
     const link = `${config.baseUrl}/login/verify?token=${encodeURIComponent(auth.loginLinkToken(email))}`;
     await sendEmail({ to: email, kind: 'login', subject: 'Your sign-in link', html: `<p><a href="${esc(link)}">Tap here to sign in</a>. This link works for 20 minutes.</p><p>If you didn't ask for this, ignore this email.</p>` });
   }
@@ -93,12 +121,14 @@ app.post('/login', require('./security').rateLimit('login', 5, 10 * 60e3), wrap(
   res.send(page('Check your email', `<p>${emailOn ? 'If that email has an account, a sign-in link is on its way.' : 'Email sign-in: Not connected.'}</p>`));
 }));
 
-app.get('/login/verify', (req, res) => {
+app.get('/login/verify', wrap(async (req, res) => {
   const p = auth.verify(String(req.query.token || ''), 'login');
-  if (!p) return res.status(400).send(page('Link expired', '<p>That link expired. <a href="/login">Get a new one</a>.</p>'));
-  auth.startSession(res, p.email);
-  res.redirect(303, p.email === config.ownerEmail ? '/owner' : '/dashboard');
-});
+  // Each link works once: its random code is recorded the first time it's used.
+  const firstUse = p && p.n && await store.claim('used_login_links', p.n, { email: p.email, at: new Date().toISOString() });
+  if (!firstUse) return res.status(400).send(page('Link expired', '<p>That link expired or was already used. <a href="/login">Get a new one</a>.</p>'));
+  auth.startSession(res, p.email, 'link');
+  res.redirect(303, '/dashboard'); // owner console needs Google sign-in (see auth.isOwnerSession)
+}));
 app.post('/logout', (req, res) => { auth.endSession(res); res.redirect(303, '/'); });
 
 // ---------- Dashboard ----------
@@ -261,6 +291,7 @@ app.get('/:key.txt', wrap(async (req, res, next) => {
 }));
 
 require('./routes/builder').mount(app, { needMember });
+require('./link').mount(app, { wrap });
 for (const r of ['member', 'owner', 'bots', 'legal']) { try { require('./routes/' + r).mount(app, { needMember, wrap }); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes('routes/' + r)) throw e; } }
 
 app.use((req, res) => res.status(404).send(page('Not found', '<h1>Page not found</h1><p><a href="/">Home</a></p>', { user: req.user })));

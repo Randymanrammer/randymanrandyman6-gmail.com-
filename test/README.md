@@ -1,5 +1,18 @@
 # Test log
 
+Run everything: `npm test` (no keys needed). Add `STRIPE_SECRET_KEY=sk_test_...` to also run the
+real Stripe test-mode check (live keys are refused).
+
+## Checkout + webhook test (no network) - 2026-11-29 - 29/29 passed
+`npm run test:checkout`
+
+Mocks the Stripe client and checks the exact Checkout Session the site sends: mode=subscription,
+$100.00/month x1 with trial_period_days=30, $4.99 one-time x1, no $25 extra-site items, amount due
+today = $4.99. The server refuses checkout without the "I agree" box. A wrong $125 price on the
+plan's lookup key (or in an env price ID) is never used. The success redirect never turns membership
+on; the webhook rejects missing/forged/wrong-secret/tampered signatures and turns membership on for a
+correctly signed event (stripe.webhooks.generateTestHeaderString).
+
 ## Item 20 test - 2026-11-26 - Stripe TEST mode - 45/45 passed
 Re-run 2026-11-27 after items 21-100 were added: 45/45 passed.
 `STRIPE_SECRET_KEY=<test key> npm run test:item20`
