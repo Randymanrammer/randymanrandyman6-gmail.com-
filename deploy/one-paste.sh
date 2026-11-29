@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instant Online Success - one Cloud Shell run (v3, Nov 29 2026)
-# Run it in Cloud Shell with:
-#   bash <(curl -fsSL https://raw.githubusercontent.com/Randymanrammer/randymanrandyman6-gmail.com-/ccr-2f781b83-tbgcao/deploy/one-paste.sh)
+# Run it in Cloud Shell with (the " #" at the end makes anything a phone adds to the paste harmless):
+#   bash <(curl -fsSL https://raw.githubusercontent.com/Randymanrammer/randymanrandyman6-gmail.com-/ccr-c2860558-hloo52/deploy/one-paste.sh) #
 # Saves only MISSING keys. Never replaces a key that is already set.
 # Stripe: TEST keys only here. Switching to live is Randy's job.
 P=studio-3817082963-bb722
@@ -22,6 +22,11 @@ if [ "$BILL" = "True" ]; then echo "Billing is on."; else
   echo "  https://console.cloud.google.com/billing/linkedaccount?project=$P"
   exit 1; fi
 gcloud services enable secretmanager.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firestore.googleapis.com cloudscheduler.googleapis.com --quiet || { echo "STOP: Google Cloud wouldn't turn on the services the site needs."; exit 1; }
+# The site keeps members in the project's "(default)" Firestore database. Without it, signups can't be saved.
+if gcloud firestore databases describe --database="(default)" >/dev/null 2>&1; then echo "Database is ready."
+elif gcloud firestore databases create --database="(default)" --location=nam5 --type=firestore-native --quiet >/dev/null 2>&1; then echo "Database created."
+elif gcloud firestore databases describe --database="(default)" >/dev/null 2>&1; then echo "Database is ready."
+else echo "STOP: Google Cloud wouldn't create the site's database. Nothing was saved. Send Claude a screenshot."; exit 1; fi
 
 exists(){ gcloud secrets describe "$1" >/dev/null 2>&1; }
 missing(){ exists "$1" || return 0

@@ -28,10 +28,16 @@ npm test             # all tests, no network; add STRIPE_SECRET_KEY=sk_test_... 
 Code: `src/server.js` (routes), `src/billing.js` (Stripe), `src/config.js` (plan numbers + key names),
 `src/routes/*` (member, owner, builder, legal), `test/*`.
 
-## Deploy (Google Cloud Shell, in order)
+## Deploy (Google Cloud Shell)
+Easiest, one line (keys + database + deploy + Stripe test-mode check + health check):
+`bash <(curl -fsSL https://raw.githubusercontent.com/Randymanrammer/randymanrandyman6-gmail.com-/ccr-c2860558-hloo52/deploy/one-paste.sh) #`
+(`deploy/one-paste.sh`; the trailing ` #` keeps text a phone adds to a paste from breaking the command.)
+Then the domain: `bash ~/ios-app/deploy/3-of-3-domain.sh #`
+
+The older step-by-step scripts, in order:
 1. `deploy/1-of-3-setup.sh` - turns on services, stores keys in Secret Manager
-2. `deploy/2-of-3-deploy.sh` - deploys branch `$DEPLOY_BRANCH` (default `bot-fix-2026-11-29`), connects the Stripe webhook, schedules bots
-3. `deploy/3-of-3-domain.sh` - success-domain.com + wildcard subdomains, HTTPS, backups, budget alerts
+2. `deploy/2-of-3-deploy.sh` - deploys branch `$DEPLOY_BRANCH` (default `ccr-c2860558-hloo52`, the main branch), connects the Stripe webhook, schedules bots
+3. `deploy/3-of-3-domain.sh` - success-domain.com + wildcard subdomains, HTTPS, backups, budget alerts (load balancer: about $18-25/month)
 Others: `deploy/owner-lock-all.sh`, `deploy/owner-signin-link.sh`, `deploy/rotate-bot-key.sh`.
 Do not change the deploy scripts' Stripe test/live key handling.
 
