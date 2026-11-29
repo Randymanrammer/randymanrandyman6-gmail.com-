@@ -34,22 +34,48 @@ function prices() {
   if (!_prices) _prices = loadPrices().catch((e) => { _prices = null; throw e; });
   return _prices;
 }
+
+// What each price MUST be. A Stripe price that doesn't match is never used,
+// so a wrong price in the Stripe account can't change what a customer pays.
+const EXPECT = {
+  signup: { unit_amount: config.plan.signupCents, recurring: null, env: 'STRIPE_PRICE_SIGNUP' },
+  plan: { unit_amount: config.plan.monthlyCents, recurring: 'month', env: 'STRIPE_PRICE_MONTHLY' },
+  extra: { unit_amount: config.plan.extraSiteCents, recurring: 'month', env: 'STRIPE_PRICE_EXTRA_SITE' },
+};
+function priceMatches(kind, price) {
+  const want = EXPECT[kind];
+  if (!price || !price.active || price.currency !== 'usd' || price.unit_amount !== want.unit_amount) return false;
+  const interval = price.recurring ? price.recurring.interval : null;
+  const count = price.recurring ? (price.recurring.interval_count || 1) : 1;
+  return interval === want.recurring && count === 1;
+}
 async function loadPrices() {
   const s = stripe();
   const found = await s.prices.list({ lookup_keys: Object.values(LOOKUP), active: true, limit: 10 });
   const by = Object.fromEntries(found.data.map((p) => [p.lookup_key, p]));
-  async function ensure(lookup, productName, unit_amount, recurring) {
-    if (by[lookup]) return by[lookup];
+  async function ensure(kind, productName) {
+    // 1) Optional price ID from env (Secret Manager / Cloud Run). Must match the plan numbers.
+    const envId = process.env[EXPECT[kind].env];
+    if (envId) {
+      const p = await s.prices.retrieve(envId);
+      if (!priceMatches(kind, p)) throw new Error(`${EXPECT[kind].env} does not match the plan price (${kind}); refusing to charge it`);
+      return p;
+    }
+    // 2) Price found by lookup key - only if it matches exactly.
+    const lookup = LOOKUP[kind];
+    if (by[lookup] && priceMatches(kind, by[lookup])) return by[lookup];
+    // 3) Create it from the code constants (and take over the lookup key).
     const product = await s.products.create({ name: productName });
+    const want = EXPECT[kind];
     return s.prices.create({
-      product: product.id, currency: 'usd', unit_amount, lookup_key: lookup,
-      ...(recurring ? { recurring: { interval: 'month' } } : {}),
+      product: product.id, currency: 'usd', unit_amount: want.unit_amount, lookup_key: lookup, transfer_lookup_key: !!by[lookup],
+      ...(want.recurring ? { recurring: { interval: want.recurring } } : {}),
     });
   }
   return {
-    signup: await ensure(LOOKUP.signup, 'Instant Online Success membership signup', config.plan.signupCents, false),
-    plan: await ensure(LOOKUP.plan, 'Instant Online Success plan (up to 3 sites built and hosted)', config.plan.monthlyCents, true),
-    extra: await ensure(LOOKUP.extra, 'Extra site (4th and up)', config.plan.extraSiteCents, true),
+    signup: await ensure('signup', 'Instant Online Success membership signup'),
+    plan: await ensure('plan', 'Instant Online Success plan (up to 3 sites built and hosted)'),
+    extra: await ensure('extra', 'Extra site (4th and up)'),
   };
 }
 
@@ -57,35 +83,67 @@ const money = (cents) => '$' + (cents / 100).toFixed(2);
 const fmtDate = (unix) => (unix ? new Date(unix * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
 
 // ---------- Checkout ----------
+// Amount Stripe will charge today for these Checkout params: one-time items
+// are paid now; recurring items are paid now only when there is no trial.
+function amountDueToday(params, priceById) {
+  const trial = (params.subscription_data?.trial_period_days || 0) > 0;
+  return params.line_items.reduce((sum, li) => {
+    const p = priceById[li.price];
+    if (!p) throw new Error('unknown price in checkout');
+    return sum + (p.recurring && trial ? 0 : p.unit_amount * (li.quantity || 1));
+  }, 0);
+}
+
+// New signup: $4.99 one-time today + $100/month plan with a 30-day trial.
+// No extra-site ($25) items here - a new member has no sites yet.
+function signupParams(p, { email, ref } = {}) {
+  const params = {
+    mode: 'subscription',
+    line_items: [{ price: p.plan.id, quantity: 1 }, { price: p.signup.id, quantity: 1 }],
+    success_url: `${config.baseUrl}/welcome?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${config.baseUrl}/`,
+    payment_method_collection: 'always',
+    allow_promotion_codes: false,
+    metadata: { flow: 'signup', terms: TERMS_VERSION },
+    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION } },
+    custom_text: { submit: { message: config.disclosure } },
+  };
+  if (ref && require('./referrals').validCode(ref)) params.subscription_data.metadata.ref = String(ref).toLowerCase();
+  if (email) params.customer_email = email;
+  return params;
+}
+const TERMS_VERSION = 'v2-2026-11-29';
+
 async function createCheckout({ email, member, ref }) {
   const s = stripe();
   const p = await prices();
+  const byId = { [p.signup.id]: p.signup, [p.plan.id]: p.plan, [p.extra.id]: p.extra };
   const rejoin = !!member;
-  const params = {
-    mode: 'subscription',
-    line_items: [{ price: p.plan.id, quantity: 1 }],
-    success_url: `${config.baseUrl}/welcome?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${config.baseUrl}/${rejoin ? 'dashboard' : ''}`,
-    payment_method_collection: 'always',
-    allow_promotion_codes: false,
-    metadata: { flow: rejoin ? 'rejoin' : 'signup' },
-    subscription_data: { metadata: { flow: rejoin ? 'rejoin' : 'signup' } },
-  };
+  let params, expectToday;
   if (rejoin) {
-    // Rejoin: no new $4.99 and no new trial; plan starts today, extra sites included.
+    // Rejoin (signed-in former member, from the dashboard, with its own agree box):
+    // no new $4.99 and no new trial; plan starts today, extra sites included.
     const extra = await extraSitesNeeded(member);
-    if (extra > 0) params.line_items.push({ price: p.extra.id, quantity: extra });
-    params.custom_text = { submit: { message: `$100.00/month starting today${extra ? ` plus $25/month for ${extra} extra site${extra > 1 ? 's' : ''}` : ''}. Cancel anytime online.` } };
+    params = {
+      mode: 'subscription',
+      line_items: [{ price: p.plan.id, quantity: 1 }, ...(extra > 0 ? [{ price: p.extra.id, quantity: extra }] : [])],
+      success_url: `${config.baseUrl}/welcome?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${config.baseUrl}/dashboard`,
+      payment_method_collection: 'always', allow_promotion_codes: false,
+      metadata: { flow: 'rejoin' }, subscription_data: { metadata: { flow: 'rejoin' } },
+      custom_text: { submit: { message: `$100.00/month starting today${extra ? ` plus $25/month for ${extra} extra site${extra > 1 ? 's' : ''}` : ''}. Cancel anytime online.` } },
+    };
     if (member.stripeCustomerId) params.customer = member.stripeCustomerId; else params.customer_email = member.email;
+    expectToday = config.plan.monthlyCents + extra * config.plan.extraSiteCents;
   } else {
-    params.line_items.push({ price: p.signup.id, quantity: 1 });
-    params.subscription_data.trial_period_days = config.plan.trialDays;
-    if (ref && require('./referrals').validCode(ref)) params.subscription_data.metadata.ref = String(ref).toLowerCase();
-    params.custom_text = { submit: { message: config.disclosure } };
-    if (email) params.customer_email = email;
+    params = signupParams(p, { email, ref });
+    expectToday = config.plan.signupCents;
   }
+  // Last check before Stripe: what we charge today must equal what the page said.
+  const due = amountDueToday(params, byId);
+  if (due !== expectToday) throw new Error(`checkout amount mismatch: ${due} != ${expectToday}`);
   const session = await s.checkout.sessions.create(params);
-  await oracle(email || member?.email || 'visitor', rejoin ? 'checkout.rejoin.started' : 'checkout.signup.started', { checkoutSession: session.id });
+  await oracle(email || member?.email || 'visitor', rejoin ? 'checkout.rejoin.started' : 'checkout.signup.started', { checkoutSession: session.id, dueTodayCents: due });
   return session;
 }
 
@@ -380,7 +438,9 @@ async function executeApprovedRefund(approval, ownerEmail) {
 }
 
 module.exports = {
-  stripe, connected, isTestMode, prices, money, fmtDate, createCheckout, syncSubscription, hostingAllowed,
+  stripe, connected, isTestMode, prices, amountDueToday, signupParams, priceMatches, TERMS_VERSION,
+  _setClientForTests: (c) => { _stripe = c; _prices = null; },
+  money, fmtDate, createCheckout, syncSubscription, hostingAllowed,
   constructEvent, handleEvent, activeSites, extraSitesNeeded, setExtraSites, cancel, resume,
   billingSummary, portalUrl, requestRefund, executeApprovedRefund, memberByEmail, memberByCustomer, welcome, LOOKUP,
 };

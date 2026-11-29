@@ -42,6 +42,6 @@ const config = {
 };
 
 config.disclosure =
-  '$4.99 today, then $100.00/month starting 30 days later, plus $25/month per site after 3. Cancel anytime online.';
+  '$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.';
 
 module.exports = config;

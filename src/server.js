@@ -58,21 +58,31 @@ app.post('/checkout', wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).send(page('Check email', '<p>That email looks wrong.</p><p><a href="/">Back</a></p>'));
   const existing = email ? await billing.memberByEmail(email) : null;
-  if (existing && existing.status !== 'ended') return res.send(page('Already a member', '<p>You already have a membership. <a href="/login">Sign in</a>.</p>'));
-  const session = await billing.createCheckout({ email, member: existing && existing.status === 'ended' ? existing : null, ref: req.body.ref });
+  // The public form only ever starts a NEW signup ($4.99 today, 30-day start).
+  // Former members rejoin from their dashboard, where the rejoin price is shown.
+  if (existing) return res.send(page('Already a member', `<p>That email already has a membership${existing.status === 'ended' ? ' that ended. <a href="/login">Sign in</a> to rejoin from your dashboard.' : '. <a href="/login">Sign in</a>.'}</p>`));
+  const session = await billing.createCheckout({ email, ref: req.body.ref });
   res.redirect(303, session.url);
 }));
 
+// Stripe sends people here after paying. This page NEVER turns a membership
+// on: only the signature-checked Stripe webhook does. It only signs in a
+// member the webhook already created for this exact checkout.
 app.get('/welcome', wrap(async (req, res) => {
   if (!billing.connected()) return res.redirect('/');
   const id = String(req.query.session_id || '');
   if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(id)) return res.redirect('/');
   const cs = await billing.stripe().checkout.sessions.retrieve(id); // verified server-side with Stripe
   if (cs.status !== 'complete' || !cs.subscription) return res.send(page('Not finished', '<p>Checkout is not complete yet.</p><p><a href="/">Back</a></p>'));
-  const m = await billing.syncSubscription(await billing.stripe().subscriptions.retrieve(cs.subscription), 'stripe:checkout-return');
   const custId = typeof cs.customer === 'string' ? cs.customer : cs.customer?.id;
+  const m = custId ? await billing.memberByCustomer(custId) : null;
   const fresh = Date.now() / 1000 - cs.created < 3600; // old /welcome links can't be reused to sign in
-  if (!m || !fresh || m.stripeCustomerId !== custId || m.email === config.ownerEmail) {
+  if (!m && fresh) {
+    res.setHeader('Refresh', '3');
+    return res.send(page('Setting up', '<p>Payment received. Setting up your membership (this takes a few seconds)...</p><p class="mut small">This page refreshes by itself.</p>'));
+  }
+  const subId = typeof cs.subscription === 'string' ? cs.subscription : cs.subscription?.id;
+  if (!m || !fresh || m.stripeCustomerId !== custId || m.subscriptionId !== subId || m.email === config.ownerEmail) {
     return res.send(page('Payment received', `<p>${m ? 'Your payment went through.' : 'Your payment went through, but that email already belongs to another account. We will contact you.'}</p><p><a href="/login">Sign in with an emailed link</a> to reach your dashboard.</p>`));
   }
   auth.startSession(res, m.email, 'checkout');

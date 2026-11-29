@@ -14,7 +14,7 @@ process.env.TOKEN_ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex');
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_' + crypto.randomBytes(24).toString('hex');
 process.env.CRON_SECRET = crypto.randomBytes(16).toString('hex');
 if (!process.env.STRIPE_SECRET_KEY) { console.error('Set STRIPE_SECRET_KEY (test mode)'); process.exit(2); }
-if (/^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY)) { console.error('REFUSING: live key'); process.exit(2); }
+if (!/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY)) { console.error('REFUSING: only sk_test_ (test mode) keys are allowed'); process.exit(2); }
 
 const http = require('http');
 const Stripe = require('stripe');
@@ -67,8 +67,8 @@ const waitEvents = () => new Promise((r) => setTimeout(r, 4000));
 
   // 1-3. Signup checkout with disclosure + agree box
   const homeHtml = (await req('GET', '/')).text;
-  check('3. Exact price disclosure shown', homeHtml.includes('$4.99 today, then $100.00/month starting 30 days later, plus $25/month per site after 3. Cancel anytime online.'));
-  check('3. "I agree" box starts unchecked', /<input type="checkbox" name="agree" value="yes" id="agree">/.test(homeHtml));
+  check('3. Exact price disclosure shown', homeHtml.includes('$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.'));
+  check('3. "I agree" box starts unchecked', /<input type="checkbox" name="agree" value="yes" id="agree" required>/.test(homeHtml) && !/id="agree"[^>]*checked/.test(homeHtml));
   check('3. Checkout refused without "I agree"', (await req('POST', '/checkout', { email })).status === 400);
   const co = await req('POST', '/checkout', { email, agree: 'yes' });
   check('1. Get Started opens Stripe Checkout', co.status === 303 && /^https:\/\/checkout\.stripe\.com\//.test(co.location || ''), co.location ? co.location.slice(0, 40) : String(co.status));
@@ -78,10 +78,12 @@ const waitEvents = () => new Promise((r) => setTimeout(r, 4000));
   const amounts = cs.line_items.data.map((l) => `${l.price.unit_amount}:${l.price.type}`).sort();
   check('1-2. Checkout = $4.99 one-time + $100/month', JSON.stringify(amounts) === JSON.stringify(['10000:recurring', '499:one_time']), amounts.join(','));
   check('2. Checkout has the 30-day start', cs.amount_total === 499, `due today ${cs.amount_total}`);
+  console.log(`AMOUNT DUE TODAY (Stripe test-mode Checkout Session): ${billing.money(cs.amount_total)}`);
+  check('2. No $25 extra-site items at signup', !amounts.some((a) => a.startsWith('2500:')));
   check('3. Disclosure also on Stripe pay button', cs.custom_text?.submit?.message?.includes('$4.99 today'));
   check('4. /welcome does not trust an unpaid checkout', !(await req('GET', '/welcome?session_id=' + csId)).text.includes('dashboard'));
 
-  // Pay with Stripe's test card (same prices/trial as Checkout).
+  // Pay with Stripe's test card 4242 4242 4242 4242 (token tok_visa), same prices/trial as Checkout.
   const p = await billing.prices();
   const pm = await stripe.paymentMethods.create({ type: 'card', card: { token: 'tok_visa' } });
   const cust = await stripe.customers.create({ email });

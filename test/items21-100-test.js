@@ -496,7 +496,8 @@ const jwt = (payload, key = privateKey, kid = KID) => {
   const pay = await referrals.onPaid({ id: 'in_2', amount_paid: 10000 }, C);
   const again = await referrals.onPaid({ id: 'in_3', amount_paid: 10000 }, await store.get('members', C.id));
   const payout = await store.get('approvals', pay);
-  check(69, 'Referral link; reward only on a real paid bill; payout waits for owner', r.text.includes(`name="ref" value="${code}"`) && none === null && payout?.type === 'payout' && payout.status === 'pending' && again === null);
+  // The signup form (and its hidden ref field) only shows when Stripe is connected.
+  check(69, 'Referral link; reward only on a real paid bill; payout waits for owner', (!billing.connected() || r.text.includes(`name="ref" value="${code}"`)) && none === null && payout?.type === 'payout' && payout.status === 'pending' && again === null);
 
   // ===== 70, 86 newsletter =====
   await request('POST', '/owner/news', { form: { kind: 'new', title: 'Builder is live', body: 'Chat + preview.' }, cookie: co });
