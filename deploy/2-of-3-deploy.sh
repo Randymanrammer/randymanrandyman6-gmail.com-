@@ -1,6 +1,6 @@
 # INSTANT ONLINE SUCCESS - Cloud Shell script 2 of 3 (deploy + webhook + bots)
 set -e
-P=$(gcloud config get-value project 2>/dev/null); R=us-central1; S=instant-online-success; SA=ios-app@$P.iam.gserviceaccount.com; B=${DEPLOY_BRANCH:-bot-fix-2026-11-29}
+P=$(gcloud config get-value project 2>/dev/null); R=us-central1; S=instant-online-success; SA=ios-app@$P.iam.gserviceaccount.com; B=${DEPLOY_BRANCH:-ccr-c2860558-hloo52}
 OWNER=$(gcloud config get-value account 2>/dev/null | tr 'A-Z' 'a-z')  # owner alerts go to the Google account running this script
 gcloud iam service-accounts describe $SA >/dev/null 2>&1 || gcloud iam service-accounts create ios-app --display-name="Instant Online Success app"
 for ROLE in roles/secretmanager.secretAccessor roles/datastore.user roles/certificatemanager.editor; do gcloud projects add-iam-policy-binding $P --member=serviceAccount:$SA --role=$ROLE --condition=None >/dev/null; done

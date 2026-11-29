@@ -2,6 +2,9 @@
 # Run once to create everything and get your DNS records. Run again after adding them: it turns the domain on.
 set -e
 P=$(gcloud config get-value project 2>/dev/null); R=us-central1; S=instant-online-success; D=success-domain.com
+# Never build a (paid) load balancer in the wrong project.
+[ "$P" = studio-3817082963-bb722 ] || { echo "STOP: Cloud Shell is set to project '$P'. Run: gcloud config set project studio-3817082963-bb722   then run this again."; exit 1; }
+gcloud run services describe $S --region $R >/dev/null 2>&1 || { echo "STOP: the site isn't deployed in $P yet. Run the keys one-liner first."; exit 1; }
 gcloud services enable compute.googleapis.com certificatemanager.googleapis.com billingbudgets.googleapis.com >/dev/null
 ok(){ "$@" >/dev/null 2>&1; }
 ok gcloud compute addresses describe ios-ip --global || gcloud compute addresses create ios-ip --global
@@ -19,17 +22,24 @@ fi
 ok gcloud compute url-maps describe ios-um --global || gcloud compute url-maps create ios-um --default-service=ios-be --global
 ok gcloud compute target-https-proxies describe ios-hp --global || gcloud compute target-https-proxies create ios-hp --url-map=ios-um --certificate-map=ios-map --global
 ok gcloud compute forwarding-rules describe ios-fr --global || gcloud compute forwarding-rules create ios-fr --global --load-balancing-scheme=EXTERNAL_MANAGED --address=ios-ip --target-https-proxy=ios-hp --ports=443
+# http:// -> https:// redirect. Each piece is made only if it's missing, so a re-run finishes a half-made setup.
 if ! ok gcloud compute url-maps describe ios-redir --global; then
   printf 'name: ios-redir\ndefaultUrlRedirect:\n  httpsRedirect: true\n  redirectResponseCode: MOVED_PERMANENTLY_DEFAULT\n' > /tmp/ios-redir.yaml
   gcloud compute url-maps import ios-redir --global --source=/tmp/ios-redir.yaml --quiet
-  gcloud compute target-http-proxies create ios-httpp --url-map=ios-redir --global
-  gcloud compute forwarding-rules create ios-fr80 --global --load-balancing-scheme=EXTERNAL_MANAGED --address=ios-ip --target-http-proxy=ios-httpp --ports=80
 fi
-ok gcloud firestore backups schedules list --database="(default)" --format='value(name)' | grep -q . || gcloud firestore backups schedules create --database="(default)" --recurrence=daily --retention=4w || true
-BA=$(gcloud billing projects describe $P --format='value(billingAccountName)' | sed 's|billingAccounts/||')
-if [ -n "$BA" ] && ! gcloud billing budgets list --billing-account=$BA --format='value(displayName)' 2>/dev/null | grep -q '^ios-monthly$'; then
-  read -rp "Monthly Google Cloud budget in USD for email alerts (Enter = 100): " BUD; BUD=${BUD:-100}
-  gcloud billing budgets create --billing-account=$BA --display-name=ios-monthly --budget-amount=${BUD}USD --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
+ok gcloud compute target-http-proxies describe ios-httpp --global || gcloud compute target-http-proxies create ios-httpp --url-map=ios-redir --global
+ok gcloud compute forwarding-rules describe ios-fr80 --global || gcloud compute forwarding-rules create ios-fr80 --global --load-balancing-scheme=EXTERNAL_MANAGED --address=ios-ip --target-http-proxy=ios-httpp --ports=80
+# Daily database backups (kept 4 weeks). Never stops the script.
+gcloud firestore backups schedules list --database="(default)" --format='value(name)' 2>/dev/null | grep -q . \
+  || gcloud firestore backups schedules create --database="(default)" --recurrence=daily --retention=4w >/dev/null 2>&1 \
+  || echo "Daily backups: not set (Google said no). Everything else keeps going."
+# Budget email alerts. The Budgets API needs --billing-project in Cloud Shell. Never stops the script.
+BA=$(gcloud billing projects describe $P --format='value(billingAccountName)' 2>/dev/null | sed 's|billingAccounts/||')
+if [ -n "$BA" ] && ! gcloud billing budgets list --billing-account=$BA --billing-project=$P --format='value(displayName)' 2>/dev/null | grep -q '^ios-monthly$'; then
+  read -rp "Monthly Google Cloud budget in USD for email alerts (Enter = 100): " BUD; BUD=$(printf '%s' "$BUD" | tr -cd '0-9'); BUD=${BUD:-100}
+  gcloud billing budgets create --billing-account=$BA --billing-project=$P --display-name=ios-monthly --budget-amount=${BUD}USD --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0 >/dev/null \
+    && echo "Budget alert set: \$$BUD a month." \
+    || echo "Budget alert: not set (Google said no). Add one later under Billing > Budgets & alerts. Everything else keeps going."
 fi
 gcloud run services update $S --region $R --update-env-vars LB_IP=$IP,CERT_MAP=ios-map --quiet >/dev/null
 STATE=$(gcloud certificate-manager certificates describe ios-cert --format='value(managed.state)')
