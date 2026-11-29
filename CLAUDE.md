@@ -1,0 +1,63 @@
+# Instant Online Success - main site (success-domain.com)
+
+Owner: Randy Edwards, Instant Online Success LLC. Owner/admin login: randymanrandyman6@gmail.com.
+Google Cloud project: studio-3817082963-bb722. Cloud Run service: `instant-online-success` (us-central1).
+
+## What it does
+Website builder + hosting membership. People sign up online, build up to 3 business sites with a
+chat + live-preview builder, publish them at `[site].success-domain.com` (backup address
+`success-domain.com/s/[site]`) or their own domain, and manage billing/cancel from their dashboard.
+Includes AI helpers (Gemini), leads inbox, bots (uptime, backups, security), the Governor content
+check, the Oracle log (Firestore `oracle` collection) and an owner console at `/owner`.
+
+Price (shown exactly like this before checkout, with an unchecked "I agree" box):
+**$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each
+site after 3. Cancel anytime online.**
+Stripe Checkout = `mode=subscription`, `$100/month` price with `trial_period_days=30`, plus a one-time
+`$4.99` price. Extra sites ($25/month) are never charged at signup. Amount due today = $4.99.
+Membership turns on ONLY from the signature-checked Stripe webhook (`/webhooks/stripe`), never from
+the success redirect. Cancel: Dashboard -> Membership -> Cancel membership.
+
+## Run
+```
+npm install
+npm start            # node src/server.js, port 8080, in-memory store, no keys needed
+curl localhost:8080/api/health
+npm test             # all tests, no network; add STRIPE_SECRET_KEY=sk_test_... for the real Stripe test-mode run
+```
+Code: `src/server.js` (routes), `src/billing.js` (Stripe), `src/config.js` (plan numbers + key names),
+`src/routes/*` (member, owner, builder, legal), `test/*`.
+
+## Deploy (Google Cloud Shell, in order)
+1. `deploy/1-of-3-setup.sh` - turns on services, stores keys in Secret Manager
+2. `deploy/2-of-3-deploy.sh` - deploys branch `$DEPLOY_BRANCH` (default `bot-fix-2026-11-29`), connects the Stripe webhook, schedules bots
+3. `deploy/3-of-3-domain.sh` - success-domain.com + wildcard subdomains, HTTPS, backups, budget alerts
+Others: `deploy/owner-lock-all.sh`, `deploy/owner-signin-link.sh`, `deploy/rotate-bot-key.sh`.
+Do not change the deploy scripts' Stripe test/live key handling.
+
+## Keys (names only - values live in Secret Manager)
+Secrets: `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`,
+`RESEND_API_KEY`, `GITHUB_TOKEN`, `CRON_SECRET`, `TOKEN_ENCRYPTION_KEY`, `BUSINESS_MAILING_ADDRESS`, `BOT_SHARED_KEY`.
+Optional Stripe price IDs: `STRIPE_PRICE_SIGNUP`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_EXTRA_SITE` (refused if
+they don't match $4.99 / $100 / $25). Plain settings: see `.env.example`. A missing key only makes its
+feature say "Not connected"; `/api/health` lists missing key NAMES (never values).
+
+## Rules (Randy's rules for every site)
+### Base code
+- Keys: read every key from environment variables (populated from Google Cloud Secret Manager). Keep the key names the site already uses. A missing key makes only that feature show "Not connected"; the rest of the site keeps working (no crash at startup).
+- /api/health: JSON with site name, ok/up, and the NAMES of missing keys. Never values. No server -> a static status page instead.
+- .env.example: every key name the site needs, empty values.
+- CLAUDE.md: what the site does, how it runs and deploys, the keys it needs, and every rule in this file.
+### Make it work
+- Fix build errors, broken pages/links, wrong/missing settings. Run build and tests until they pass. Remove fake data, fake reviews, fake "connected" checkmarks. Anything not built says "Coming soon."
+### Governor check
+- Exact price terms before checkout; easy online cancel; no earnings or results promises; no fake reviews; a privacy page and a terms page; an unsubscribe link and business mailing address in every marketing email (address comes from a config/env value like BUSINESS_MAILING_ADDRESS, never invented); bots disclose they're AI.
+### Lock it down
+- No keys in code, logs or commits. Every admin and bot control page is owner-only, checked ON THE SERVER, so only randymanrandyman6@gmail.com gets in. If you find a leaked key, report which key name and which file/commit, NEVER print the value.
+### Hard rules
+- Never delete or shut off a site, repo, project, branch or data. Never force-push.
+- Stripe test mode only. Never switch a site between test and live keys.
+- Money in is fine. Refunds, payouts, transfers, anything moving money out: do not build automatic paths; leave them for Randy's OK.
+- Don't ask questions. Collect anything that needs Randy under "ONLY RANDY CAN DO".
+- Anything needing Google Cloud (secrets, redeploys): don't run it; list the exact secret names and commands.
+- Build on existing open-PR work. Never undo it. Don't merge or open PRs without the coordinator.
