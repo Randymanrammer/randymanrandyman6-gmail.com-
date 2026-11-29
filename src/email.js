@@ -22,6 +22,11 @@ ${bodyHtml}
 
 async function sendEmail({ to, subject, html, kind, marketing = false, unsubscribeUrl = '' }) {
   const record = { to, subject, kind: kind || 'general', at: new Date().toISOString(), status: 'pending' };
+  if (marketing && !/^https?:\/\//.test(String(unsubscribeUrl || ''))) {
+    record.status = 'blocked: no unsubscribe link';
+    await store.add('emails', record);
+    return record;
+  }
   if (marketing && !config.secret('BUSINESS_MAILING_ADDRESS')) {
     record.status = 'blocked: mailing address not set';
     await store.add('emails', record);

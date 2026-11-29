@@ -7,6 +7,11 @@ const SECRET_NAMES = [
   'TOKEN_ENCRYPTION_KEY', 'BUSINESS_MAILING_ADDRESS', 'BOT_SHARED_KEY',
 ];
 
+// Plain (non-secret) Cloud Run settings. Missing ones only switch off their feature.
+const OPTIONAL_SETTINGS = [
+  'BASE_URL', 'OWNER_EMAIL', 'FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID', 'SUBDOMAINS_LIVE', 'LB_IP', 'PAGESPEED_API_KEY',
+];
+
 function val(name) {
   const v = process.env[name];
   if (!v || !String(v).trim() || /^(placeholder|changeme|not-set)$/i.test(String(v).trim())) return '';
@@ -39,6 +44,7 @@ const config = {
   secret: val,
   has: (name) => !!val(name),
   SECRET_NAMES,
+  OPTIONAL_SETTINGS,
 };
 
 config.disclosure =

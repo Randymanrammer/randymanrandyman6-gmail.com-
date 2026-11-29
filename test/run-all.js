@@ -3,7 +3,7 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
 const key = process.env.STRIPE_SECRET_KEY || '';
-const tests = ['checkout-mock-test.js', 'link-test.js', 'items21-100-test.js'];
+const tests = ['checkout-mock-test.js', 'base-test.js', 'link-test.js', 'items21-100-test.js'];
 if (/^(sk|rk)_test_/.test(key)) tests.push('item20-stripe-test.js');
 else console.log(key ? 'SKIP  item20-stripe-test.js (refusing a non-test Stripe key)' : 'SKIP  item20-stripe-test.js (set STRIPE_SECRET_KEY=sk_test_... to run it against Stripe test mode)');
 let failed = 0;

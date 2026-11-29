@@ -49,6 +49,19 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const actor = (req) => req.user?.email || 'visitor';
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+// Health check: site name, up, and the NAMES (never values) of keys that are missing.
+app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const missing = config.SECRET_NAMES.filter((n) => !config.has(n));
+  const optional = config.OPTIONAL_SETTINGS.filter((n) => !process.env[n]);
+  res.json({
+    name: config.brand, site: config.domain, ok: true, up: true, store: config.store,
+    stripeMode: billing.connected() ? (billing.isTestMode() ? 'test' : 'live') : 'not connected',
+    missingKeys: missing, missingOptionalSettings: optional, time: new Date().toISOString(),
+  });
+});
+app.get('/privacy', (_req, res) => res.redirect(301, '/legal/privacy'));
+app.get('/terms', (_req, res) => res.redirect(301, '/legal/terms'));
 app.get('/', (req, res) => res.send(home({ stripeConnected: billing.connected(), user: req.user, ref: require('./referrals').validCode(req.query.ref) ? String(req.query.ref) : '' })));
 
 // ---------- Signup ----------
