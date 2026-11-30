@@ -25,6 +25,7 @@ const DEFAULT_APPS = [
   { name: 'AI Consulting Firm Hub (Cloud Run)', url: 'https://ai-consulting-firm-hub-193720732377.us-west1.run.app' },
   { name: 'Instant Success Holodeck (AI Studio)', url: 'https://instant-success-holodeck.ai.studio' },
   { name: 'Untitled 9385 (AI Studio)', url: 'https://untitled-9385.ai.studio' },
+  { name: 'Instant Online Success 2 (Cloud Run)', url: 'https://instant-online-success-2-328550544428.us-west1.run.app' },
 ];
 
 function parse(raw) {
