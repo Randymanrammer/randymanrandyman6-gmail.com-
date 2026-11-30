@@ -10,6 +10,7 @@ const DEFAULT_APPS = [
   { name: 'One File AI Web Builder (AI Studio)', url: 'https://one-file-ai-web-builder.ai.studio' },
   { name: 'Untitled 7298 (AI Studio)', url: 'https://untitled-7298.ai.studio' },
   { name: 'Untitled 6531 (AI Studio)', url: 'https://untitled-6531.ai.studio' },
+  { name: 'Untitled 6648 (AI Studio)', url: 'https://untitled-6648.ai.studio' },
 ];
 
 function parse(raw) {
