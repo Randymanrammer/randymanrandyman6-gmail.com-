@@ -23,6 +23,7 @@ const DEFAULT_APPS = [
   { name: 'AI Website Builder 2 (Cloud Run)', url: 'https://instant-online-success-ai-website-builder-2-779254500181.us-west1.run.app' },
   { name: 'Advertising Company (AI Studio)', url: 'https://instant-online-success-advertising-company.ai.studio' },
   { name: 'AI Consulting Firm Hub (Cloud Run)', url: 'https://ai-consulting-firm-hub-193720732377.us-west1.run.app' },
+  { name: 'Instant Success Holodeck (AI Studio)', url: 'https://instant-success-holodeck.ai.studio' },
 ];
 
 function parse(raw) {
