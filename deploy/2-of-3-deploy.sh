@@ -25,7 +25,8 @@ CUR=$(gcloud run services describe $S --region $R --format=json | python3 -c 'im
 [[ $CUR == https://success-domain.com ]] && URL=$CUR
 SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY)
 WH=$(gcloud secrets versions access latest --secret=STRIPE_WEBHOOK_SECRET)
-if [[ $SK == sk_test_* || $SK == rk_test_* ]] && [ "$WH" = not-set ]; then
+# Connects the Stripe webhook once (live or test keys). Creating a webhook moves no money; memberships turn on only through it.
+if [[ $SK == sk_test_* || $SK == rk_test_* || $SK == sk_live_* || $SK == rk_live_* ]] && [ "$WH" = not-set ]; then
   W=$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" -d url="$URL/webhooks/stripe" -d description="Instant Online Success" \
     -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.created" -d "enabled_events[]=customer.subscription.updated" \
     -d "enabled_events[]=customer.subscription.deleted" -d "enabled_events[]=invoice.paid" -d "enabled_events[]=invoice.payment_failed" \

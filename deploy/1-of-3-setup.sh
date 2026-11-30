@@ -10,7 +10,7 @@ for N in CRON_SECRET TOKEN_ENCRYPTION_KEY; do
 done
 for N in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY GEMINI_API_KEY GITHUB_TOKEN BUSINESS_MAILING_ADDRESS; do
   read -rsp "Paste $N then Enter (or just Enter to skip): " V; echo
-  if [ "$N" = STRIPE_SECRET_KEY ] && [ -n "$V" ] && [[ $V != sk_test_* && $V != rk_test_* ]]; then echo "NOT saved: use the TEST key (sk_test_...) until go-live"; V=""; fi
+  if [ "$N" = STRIPE_SECRET_KEY ] && [ -n "$V" ] && [[ $V != sk_test_* && $V != rk_test_* && $V != sk_live_* && $V != rk_live_* ]]; then echo "NOT saved: a Stripe secret key starts with sk_live_ or sk_test_"; V=""; fi
   if [ -n "$V" ]; then put $N "$V"; elif ! gcloud secrets describe $N >/dev/null 2>&1; then put $N not-set; fi
 done
 V=""

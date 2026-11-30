@@ -4,7 +4,8 @@
 #   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/one-paste.sh?ref=ccr-c2860558-hloo52") #
 # (Works while the repo is public or private: the first part signs GitHub in once, the second downloads this script.)
 # Saves only MISSING keys. Never replaces a key that is already set.
-# Stripe: TEST keys only here. Switching to live is Randy's job.
+# Stripe: LIVE or TEST keys (Randy's call, Nov 30 2026: the site runs live, for profit). A key that is already
+# saved is never replaced, so this never switches a site between test and live by itself.
 P=studio-3817082963-bb722
 OWNER=randymanrandyman6@gmail.com
 BRANCH=ccr-c2860558-hloo52
@@ -48,7 +49,8 @@ ask(){ N=$1; NOTE=$2; PREFIX=$3
   if missing "$N"; then
     drain; read -rsp "Paste $N ($NOTE), or just press Enter to skip: " V; echo
     V=$(printf '%s' "$V" | tr -d '[:space:]'); V=${V#:}
-    if [ -n "$V" ] && [ -n "$PREFIX" ]; then case "$V" in $PREFIX*) ;; *) echo "NOT saved: $N must start with $PREFIX"; V="";; esac; fi
+    if [ -n "$V" ] && [ -n "$PREFIX" ]; then OKP=""; for X in $PREFIX; do case "$V" in "$X"*) OKP=1;; esac; done
+      [ -n "$OKP" ] || { echo "NOT saved: $N must start with one of: $PREFIX"; V=""; }; fi
     if [ -n "$V" ]; then printf '%s' "$V" | save "$N"; else placeholder "$N"; echo "skipped $N"; fi
     V=""
   else echo "kept $N (already set)"; fi; }
@@ -64,8 +66,13 @@ say "2. Main site keys (success-domain.com)"
 make CRON_SECRET
 make TOKEN_ENCRYPTION_KEY
 make BOT_SHARED_KEY
-ask STRIPE_SECRET_KEY "Stripe TEST secret key, starts with sk_test_" sk_test_
-ask STRIPE_PUBLISHABLE_KEY "Stripe TEST publishable key, starts with pk_test_" pk_test_
+ask STRIPE_SECRET_KEY "Stripe secret key, starts with sk_live_ (or sk_test_)" "sk_live_ rk_live_ sk_test_ rk_test_"
+ask STRIPE_PUBLISHABLE_KEY "Stripe publishable key, starts with pk_live_ (or pk_test_)" "pk_live_ pk_test_"
+# Both keys must be from the same Stripe mode, or checkout breaks.
+SKM=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY 2>/dev/null | cut -d_ -f2); PKM=$(gcloud secrets versions access latest --secret=STRIPE_PUBLISHABLE_KEY 2>/dev/null | cut -d_ -f2)
+case "$SKM" in live|test) ;; *) SKM="";; esac; case "$PKM" in live|test) ;; *) PKM="";; esac
+case "$SKM$PKM" in livelive) echo "Stripe: LIVE mode (real money).";; testtest) echo "Stripe: TEST mode (not real money).";; livetest|testlive) echo "WARNING: the Stripe secret key is $SKM mode but the publishable key is $PKM mode. Checkout will fail until both match. Send Claude a screenshot.";; esac
+SKM=""; PKM=""
 placeholder STRIPE_WEBHOOK_SECRET
 ask GEMINI_API_KEY "Google AI Studio key" ""
 ask RESEND_API_KEY "Resend email key, starts with re_" re_
@@ -79,11 +86,12 @@ git clone -q -b $BRANCH https://github.com/Randymanrammer/randymanrandyman6-gmai
 [ -f ~/ios-app-new/test/checkout-mock-test.js ] || { echo "STOP: the checkout fix isn't on GitHub yet."; exit 1; }
 if [ -d ~/ios-app/.git ]; then git -C ~/ios-app diff --quiet HEAD 2>/dev/null || { mv ~/ios-app ~/ios-app-before-$(date +%Y%m%d-%H%M%S); echo "Moved your old copy aside because it had local changes."; }; fi
 if DEPLOY_BRANCH=$BRANCH bash ~/ios-app-new/deploy/2-of-3-deploy.sh; then
-  say "4. Stripe TEST payment"
+  say "4. Stripe check (a test payment runs only with TEST keys, never with live ones)"
   SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY 2>/dev/null)
   case "$SK" in
     sk_test_*) (cd ~/ios-app && npm ci --silent >/dev/null 2>&1 && STRIPE_SECRET_KEY="$SK" npm run --silent test:item20) || echo "The test payment had a FAIL. Send Claude a screenshot." ;;
-    *) echo "Skipped: no Stripe TEST key saved, so there's nothing safe to test." ;;
+    sk_live_*|rk_live_*) echo "LIVE keys: no test payment (it would charge a real card). Make one real \$4.99 signup yourself to check, then cancel it from the dashboard." ;;
+    *) echo "Skipped: no Stripe key saved yet." ;;
   esac
   SK=""
   say "5. Health check (shows the NAMES of any missing keys, never the keys)"
