@@ -4,10 +4,11 @@
 #   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/one-paste.sh?ref=ccr-c2860558-hloo52") #
 # (Works while the repo is public or private: the first part signs GitHub in once, the second downloads this script.)
 # Saves only MISSING keys. Never replaces a key that is already set.
-# Stripe: TEST keys only here. Switching to live is Randy's job.
+# Stripe: test (sk_test_/pk_test_) or live (sk_live_/pk_live_) keys; Randy approved live on 2026-11-30.
+# DEPLOY_BRANCH=<branch> in front of the command deploys that branch instead of the main one.
 P=studio-3817082963-bb722
 OWNER=randymanrandyman6@gmail.com
-BRANCH=ccr-c2860558-hloo52
+BRANCH=${DEPLOY_BRANCH:-ccr-c2860558-hloo52}
 # GitHub sign-in for private repos: does nothing if the repo can already be read; otherwise signs in once with
 # the GitHub CLI (built into Cloud Shell) and lets git use that sign-in. Stores nothing in this repo.
 gh_ready(){ GIT_TERMINAL_PROMPT=0 git ls-remote "$1" >/dev/null 2>&1 && return 0
@@ -64,8 +65,8 @@ say "2. Main site keys (success-domain.com)"
 make CRON_SECRET
 make TOKEN_ENCRYPTION_KEY
 make BOT_SHARED_KEY
-ask STRIPE_SECRET_KEY "Stripe TEST secret key, starts with sk_test_" sk_test_
-ask STRIPE_PUBLISHABLE_KEY "Stripe TEST publishable key, starts with pk_test_" pk_test_
+ask STRIPE_SECRET_KEY "Stripe secret key: sk_test_ for test mode, sk_live_ for real payments" sk_
+ask STRIPE_PUBLISHABLE_KEY "Stripe publishable key, same mode as the secret key: pk_test_ or pk_live_" pk_
 placeholder STRIPE_WEBHOOK_SECRET
 ask GEMINI_API_KEY "Google AI Studio key" ""
 ask RESEND_API_KEY "Resend email key, starts with re_" re_
@@ -83,6 +84,7 @@ if DEPLOY_BRANCH=$BRANCH bash ~/ios-app-new/deploy/2-of-3-deploy.sh; then
   SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY 2>/dev/null)
   case "$SK" in
     sk_test_*) (cd ~/ios-app && npm ci --silent >/dev/null 2>&1 && STRIPE_SECRET_KEY="$SK" npm run --silent test:item20) || echo "The test payment had a FAIL. Send Claude a screenshot." ;;
+    sk_live_*|rk_live_*) echo "Skipped: Stripe is in LIVE mode. The automatic test payment only runs with a TEST key, so it never charges a real card." ;;
     *) echo "Skipped: no Stripe TEST key saved, so there's nothing safe to test." ;;
   esac
   SK=""

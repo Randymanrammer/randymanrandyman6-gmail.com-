@@ -25,15 +25,23 @@ CUR=$(gcloud run services describe $S --region $R --format=json | python3 -c 'im
 [[ $CUR == https://success-domain.com ]] && URL=$CUR
 SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY)
 WH=$(gcloud secrets versions access latest --secret=STRIPE_WEBHOOK_SECRET)
-if [[ $SK == sk_test_* || $SK == rk_test_* ]] && [ "$WH" = not-set ]; then
-  W=$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" -d url="$URL/webhooks/stripe" -d description="Instant Online Success" \
-    -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.created" -d "enabled_events[]=customer.subscription.updated" \
-    -d "enabled_events[]=customer.subscription.deleted" -d "enabled_events[]=invoice.paid" -d "enabled_events[]=invoice.payment_failed" \
-    | python3 -c 'import sys,json;print(json.load(sys.stdin).get("secret",""))')
-  if [ -n "$W" ]; then printf %s "$W" | gcloud secrets versions add STRIPE_WEBHOOK_SECRET --data-file=- >/dev/null; echo "Stripe webhook connected"; else echo "Stripe webhook NOT created"; fi
-  gcloud run services update $S --region $R --update-labels=refreshed=$(date +%s) --quiet
+# Connect the Stripe webhook in whichever mode the saved key is (test or live). Test and live each need their own
+# webhook; it is only created when this Stripe mode has none for this site yet, so re-running never makes duplicates.
+if [[ $SK == sk_test_* || $SK == rk_test_* || $SK == sk_live_* || $SK == rk_live_* ]]; then
+  HAS=$(curl -s "https://api.stripe.com/v1/webhook_endpoints?limit=100" -u "$SK:" | U="$URL/webhooks/stripe" python3 -c 'import os,sys,json;print(any(e.get("url")==os.environ["U"] for e in json.load(sys.stdin).get("data",[])))' 2>/dev/null)
+  if [ "$HAS" = True ] && [ "$WH" != not-set ]; then echo "Stripe webhook already connected"
+  elif [ "$HAS" = True ]; then echo "Stripe webhook exists but its signing secret isn't saved: in Stripe, open Developers > Webhooks > this site's endpoint > Reveal signing secret, then run: read -rsp 'whsec: ' V; printf %s \"\$V\" | gcloud secrets versions add STRIPE_WEBHOOK_SECRET --data-file=-; V="
+  else
+    W=$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" -d url="$URL/webhooks/stripe" -d description="Instant Online Success" \
+      -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.created" -d "enabled_events[]=customer.subscription.updated" \
+      -d "enabled_events[]=customer.subscription.deleted" -d "enabled_events[]=invoice.paid" -d "enabled_events[]=invoice.payment_failed" \
+      | python3 -c 'import sys,json;print(json.load(sys.stdin).get("secret",""))')
+    if [ -n "$W" ]; then printf %s "$W" | gcloud secrets versions add STRIPE_WEBHOOK_SECRET --data-file=- >/dev/null; echo "Stripe webhook connected"; else echo "Stripe webhook NOT created"; fi
+    gcloud run services update $S --region $R --update-labels=refreshed=$(date +%s) --quiet
+  fi
+  case "$SK" in ?k_live_*) echo "Stripe mode: LIVE (real payments)";; *) echo "Stripe mode: TEST (no real money)";; esac
 fi
-SK=""; W=""; WH=""
+SK=""; W=""; WH=""; HAS=""
 CS=$(gcloud secrets versions access latest --secret=CRON_SECRET)
 job(){ if gcloud scheduler jobs describe $1 --location $R >/dev/null 2>&1; then gcloud scheduler jobs update http $1 --location $R --schedule="$2" --uri="$3" --http-method=POST --update-headers="X-Cron-Secret=$CS" --quiet >/dev/null
   else gcloud scheduler jobs create http $1 --location $R --schedule="$2" --uri="$3" --http-method=POST --headers="X-Cron-Secret=$CS" --quiet >/dev/null; fi; echo "bot $1: $2"; }
