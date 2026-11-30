@@ -23,7 +23,7 @@ the success redirect. Cancel: Dashboard -> Membership -> Cancel membership.
 npm install
 npm start            # node src/server.js, port 8080, in-memory store, no keys needed
 curl localhost:8080/api/health
-npm test             # all tests, no network; add STRIPE_SECRET_KEY=sk_test_... for the real Stripe test-mode run
+npm test             # all tests, no network; add STRIPE_SECRET_KEY=sk_test_... for the real Stripe test-mode run (live keys are refused here)
 ```
 Code: `src/server.js` (routes), `src/billing.js` (Stripe), `src/config.js` (plan numbers + key names),
 `src/routes/*` (member, owner, builder, legal), `test/*`.
@@ -41,7 +41,9 @@ The older step-by-step scripts, in order:
 2. `deploy/2-of-3-deploy.sh` - deploys branch `$DEPLOY_BRANCH` (default `ccr-c2860558-hloo52`, the main branch), connects the Stripe webhook, schedules bots
 3. `deploy/3-of-3-domain.sh` - success-domain.com + wildcard subdomains, HTTPS, backups, budget alerts (load balancer: about $18-25/month)
 Others: `deploy/owner-lock-all.sh`, `deploy/owner-signin-link.sh`, `deploy/rotate-bot-key.sh`.
-Do not change the deploy scripts' Stripe test/live key handling.
+Stripe keys: Randy approved live mode on 2026-11-30. The setup scripts accept test (`sk_test_`/`pk_test_`) or live
+(`sk_live_`/`pk_live_`) keys; `2-of-3-deploy.sh` connects the webhook for whichever mode is saved (one per mode, no duplicates).
+The automatic test payment (`npm run test:item20`) only ever runs with a TEST key. Don't change this handling without Randy.
 
 ## Keys (names only - values live in Secret Manager)
 Secrets: `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`,
@@ -64,7 +66,7 @@ feature say "Not connected"; `/api/health` lists missing key NAMES (never values
 - No keys in code, logs or commits. Every admin and bot control page is owner-only, checked ON THE SERVER, so only randymanrandyman6@gmail.com gets in. If you find a leaked key, report which key name and which file/commit, NEVER print the value.
 ### Hard rules
 - Never delete or shut off a site, repo, project, branch or data. Never force-push.
-- Stripe test mode only. Never switch a site between test and live keys.
+- Stripe: live keys are approved for this site (Randy, 2026-11-30). Only Randy puts keys in Secret Manager or switches test <-> live; Claude never does. Automated payment tests use TEST keys only and never charge a real card.
 - Money in is fine. Refunds, payouts, transfers, anything moving money out: do not build automatic paths; leave them for Randy's OK.
 - Don't ask questions. Collect anything that needs Randy under "ONLY RANDY CAN DO".
 - Anything needing Google Cloud (secrets, redeploys): don't run it; list the exact secret names and commands.
