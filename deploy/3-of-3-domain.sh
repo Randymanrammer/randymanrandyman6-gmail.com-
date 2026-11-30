@@ -52,4 +52,17 @@ else
   echo "  A      *   $IP"
   gcloud certificate-manager dns-authorizations describe ios-dns --format='value[separator="   "](dnsResourceRecord.type,dnsResourceRecord.name,dnsResourceRecord.data)' | sed 's/^/  /'
   echo "HTTPS certificate: $STATE (it turns ACTIVE after the records work)"
+  # If the domain's DNS lives in Cloud DNS in this project, print the exact commands (nothing is changed here).
+  Z=$(gcloud dns managed-zones list --filter="dnsName=$D." --format='value(name)' 2>/dev/null | head -1)
+  if [ -n "$Z" ]; then
+    echo
+    echo "$D's DNS is in Cloud DNS (zone $Z), so add the records there. Paste these when you're ready to switch the domain:"
+    echo "  gcloud dns record-sets update $D. --zone=$Z --type=A --ttl=300 --rrdatas=$IP || gcloud dns record-sets create $D. --zone=$Z --type=A --ttl=300 --rrdatas=$IP"
+    echo "  gcloud dns record-sets update '*.$D.' --zone=$Z --type=A --ttl=300 --rrdatas=$IP || gcloud dns record-sets create '*.$D.' --zone=$Z --type=A --ttl=300 --rrdatas=$IP"
+    gcloud certificate-manager dns-authorizations describe ios-dns --format='value[separator=" "](dnsResourceRecord.name,dnsResourceRecord.data)' | while read -r N V; do
+      echo "  gcloud dns record-sets create $N --zone=$Z --type=CNAME --ttl=300 --rrdatas=$V"; done
+    if gcloud dns record-sets describe $D. --zone=$Z --type=AAAA >/dev/null 2>&1; then
+      echo "  gcloud dns record-sets delete $D. --zone=$Z --type=AAAA   # old IPv6 records point at the old setup"
+    fi
+  fi
 fi

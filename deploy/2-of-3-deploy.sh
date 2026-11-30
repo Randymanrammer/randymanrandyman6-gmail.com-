@@ -4,6 +4,14 @@ P=$(gcloud config get-value project 2>/dev/null); R=us-central1; S=instant-onlin
 OWNER=$(gcloud config get-value account 2>/dev/null | tr 'A-Z' 'a-z')  # owner alerts go to the Google account running this script
 gcloud iam service-accounts describe $SA >/dev/null 2>&1 || gcloud iam service-accounts create ios-app --display-name="Instant Online Success app"
 for ROLE in roles/secretmanager.secretAccessor roles/datastore.user roles/certificatemanager.editor; do gcloud projects add-iam-policy-binding $P --member=serviceAccount:$SA --role=$ROLE --condition=None >/dev/null; done
+# GitHub sign-in for private repos: does nothing if the repo can already be read; otherwise signs in once with
+# the GitHub CLI (built into Cloud Shell) and lets git use that sign-in. Stores nothing in this repo.
+gh_ready(){ GIT_TERMINAL_PROMPT=0 git ls-remote "$1" >/dev/null 2>&1 && return 0
+  command -v gh >/dev/null 2>&1 || { echo "STOP: GitHub sign-in is needed, but the 'gh' tool isn't installed here. Use Google Cloud Shell."; return 1; }
+  gh auth status -h github.com >/dev/null 2>&1 || { echo "GitHub sign-in needed (one time): follow the code + link below."; gh auth login -h github.com -p https -w || return 1; }
+  gh auth setup-git -h github.com >/dev/null 2>&1
+  GIT_TERMINAL_PROMPT=0 git ls-remote "$1" >/dev/null 2>&1 || { echo "STOP: your GitHub sign-in can't open $1. Sign in as Randymanrammer: gh auth login -h github.com -p https -w"; return 1; }; }
+gh_ready https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git
 if [ -d ~/ios-app/.git ]; then git -C ~/ios-app fetch -q origin $B && git -C ~/ios-app checkout -q -B $B FETCH_HEAD; else git clone -q -b $B https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git ~/ios-app; fi
 cd ~/ios-app
 # Shared signing key for the Master Bot Console link. Made once, lives only in Secret Manager.

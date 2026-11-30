@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 # Instant Online Success - one Cloud Shell run (v3, Nov 29 2026)
 # Run it in Cloud Shell with (the " #" at the end makes anything a phone adds to the paste harmless):
-#   bash <(curl -fsSL https://raw.githubusercontent.com/Randymanrammer/randymanrandyman6-gmail.com-/ccr-c2860558-hloo52/deploy/one-paste.sh) #
+#   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/one-paste.sh?ref=ccr-c2860558-hloo52") #
+# (Works while the repo is public or private: the first part signs GitHub in once, the second downloads this script.)
 # Saves only MISSING keys. Never replaces a key that is already set.
 # Stripe: TEST keys only here. Switching to live is Randy's job.
 P=studio-3817082963-bb722
 OWNER=randymanrandyman6@gmail.com
 BRANCH=ccr-c2860558-hloo52
+# GitHub sign-in for private repos: does nothing if the repo can already be read; otherwise signs in once with
+# the GitHub CLI (built into Cloud Shell) and lets git use that sign-in. Stores nothing in this repo.
+gh_ready(){ GIT_TERMINAL_PROMPT=0 git ls-remote "$1" >/dev/null 2>&1 && return 0
+  command -v gh >/dev/null 2>&1 || { echo "STOP: GitHub sign-in is needed, but the 'gh' tool isn't installed here. Use Google Cloud Shell."; return 1; }
+  gh auth status -h github.com >/dev/null 2>&1 || { echo "GitHub sign-in needed (one time): follow the code + link below."; gh auth login -h github.com -p https -w || return 1; }
+  gh auth setup-git -h github.com >/dev/null 2>&1
+  GIT_TERMINAL_PROMPT=0 git ls-remote "$1" >/dev/null 2>&1 || { echo "STOP: your GitHub sign-in can't open $1. Sign in as Randymanrammer: gh auth login -h github.com -p https -w"; return 1; }; }
 say(){ printf '\n\033[1;36m%s\033[0m\n' "$*"; }
 
 say "1. Checking you're signed in and billing is on"
@@ -66,6 +74,7 @@ askline BUSINESS_MAILING_ADDRESS "your business mailing address, on one line"
 
 say "3. Putting the fixed site live (about 5 minutes)"
 rm -rf ~/ios-app-new
+gh_ready https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git || exit 1
 git clone -q -b $BRANCH https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git ~/ios-app-new || { echo "STOP: couldn't download the site from GitHub."; exit 1; }
 [ -f ~/ios-app-new/test/checkout-mock-test.js ] || { echo "STOP: the checkout fix isn't on GitHub yet."; exit 1; }
 if [ -d ~/ios-app/.git ]; then git -C ~/ios-app diff --quiet HEAD 2>/dev/null || { mv ~/ios-app ~/ios-app-before-$(date +%Y%m%d-%H%M%S); echo "Moved your old copy aside because it had local changes."; }; fi

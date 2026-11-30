@@ -30,8 +30,10 @@ Code: `src/server.js` (routes), `src/billing.js` (Stripe), `src/config.js` (plan
 
 ## Deploy (Google Cloud Shell)
 Easiest, one line (keys + database + deploy + Stripe test-mode check + health check):
-`bash <(curl -fsSL https://raw.githubusercontent.com/Randymanrammer/randymanrandyman6-gmail.com-/ccr-c2860558-hloo52/deploy/one-paste.sh) #`
-(`deploy/one-paste.sh`; the trailing ` #` keeps text a phone adds to a paste from breaking the command.)
+`gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/one-paste.sh?ref=ccr-c2860558-hloo52") #`
+(`deploy/one-paste.sh`; the trailing ` #` keeps text a phone adds to a paste from breaking the command. The first part signs
+GitHub in once inside Cloud Shell, so the deploy keeps working after this repo is made private. The scripts that
+`git clone` from GitHub call `gh_ready` for the same reason.)
 Then the domain: `bash ~/ios-app/deploy/3-of-3-domain.sh #`
 
 The older step-by-step scripts, in order:
