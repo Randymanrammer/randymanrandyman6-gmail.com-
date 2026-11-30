@@ -9,6 +9,7 @@ const sites = require('../sites');
 const bots = require('../bots');
 const templates = require('../templates');
 const governor = require('../governor');
+const apps = require('../apps');
 const { page, esc } = require('../views');
 
 const money = (c) => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -72,8 +73,8 @@ function mount(app, { wrap }) {
 
   app.get('/owner', O, wrap(async (req, res) => {
     const q = String(req.query.q || '').trim().toLowerCase();
-    const [members, approvals, log, runs, flags, tickets, nums] = await Promise.all([
-      store.all('members'), store.all('approvals'), recent(40), store.all('botruns'), store.all('flags'), store.all('support'), liveNumbers().catch(() => null),
+    const [members, approvals, log, runs, flags, tickets, nums, linked] = await Promise.all([
+      store.all('members'), store.all('approvals'), recent(40), store.all('botruns'), store.all('flags'), store.all('support'), liveNumbers().catch(() => null), apps.checkAll().catch(() => []),
     ]);
     const pend = approvals.filter((a) => a.status === 'pending').sort((a, b) => (a.requestedAt < b.requestedAt ? 1 : -1));
     const found = q ? members.filter((m) => m.email.includes(q) || m.id.toLowerCase().includes(q)) : members.slice(-20).reverse();
@@ -96,6 +97,9 @@ ${pend.length ? pend.map((a) => `<div class="card"><b>${esc(label[a.type] || a.t
 
 ${flags.filter((f) => f.status === 'open').length ? `<div class="card"><h2 style="margin-top:0">Flags</h2>${flags.filter((f) => f.status === 'open').map((f) => `<div><b>${esc(f.kind)}</b> ${esc(f.at.slice(0, 10))}<ul>${f.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul><form method="post" action="/owner/flags/${esc(f.id)}"><button class="sec sm">Mark reviewed</button></form></div>`).join('')}</div>` : ''}
 ${tickets.filter((t) => t.status === 'open').length ? `<div class="card"><h2 style="margin-top:0">Support hand-offs</h2>${tickets.filter((t) => t.status === 'open').map((t) => `<p><b>${esc(t.email)}</b> ${esc(t.at.slice(0, 16))}<br>${esc(t.q)}</p><form method="post" action="/owner/support/${esc(t.id)}"><button class="sec sm">Mark answered</button></form>`).join('')}</div>` : ''}
+
+<div class="card" id="apps"><h2 style="margin-top:0">Connected apps</h2><p class="mut small">Your other apps, checked live each time this page opens. Change the list with the CONNECTED_APP_URLS setting.</p>
+<div class="scroll"><table><tr><th>App</th><th>Status</th><th></th></tr>${linked.map((a) => `<tr><td><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a><br><span class="mut small">${esc(a.host)}</span></td><td class="${a.up ? 'ok' : 'bad'}">${a.up ? `Up (${a.status}, ${a.ms} ms)` : `Down - ${esc(a.error || 'error ' + a.status)}`}</td><td><a class="btn sec sm" href="${esc(a.url)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('') || '<tr><td class="mut">None set.</td></tr>'}</table></div></div>
 
 <div class="card"><h2 style="margin-top:0">More</h2><div class="row"><a class="btn sec" href="/owner/taxes">Tax bot</a><a class="btn sec" href="/owner/templates">Templates</a><a class="btn sec" href="/owner/news">Newsletter news</a><a class="btn sec" href="/owner/oracle">Full Oracle log</a><a class="btn sec" href="/status">Status page</a></div></div>
 <div class="card"><h2 style="margin-top:0">Oracle (latest)</h2><div class="scroll"><table>${log.map((l) => `<tr><td>${esc(l.when.slice(0, 19).replace('T', ' '))}</td><td>${esc(l.who)}</td><td>${esc(l.what)}</td></tr>`).join('')}</table></div></div>`, { user: req.user }));
