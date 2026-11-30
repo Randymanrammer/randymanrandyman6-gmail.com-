@@ -70,7 +70,7 @@ const waitEvents = () => new Promise((r) => setTimeout(r, 4000));
   check('3. Exact price disclosure shown', homeHtml.includes('$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.'));
   check('3. "I agree" box starts unchecked', /<input type="checkbox" name="agree" value="yes" id="agree" required>/.test(homeHtml) && !/id="agree"[^>]*checked/.test(homeHtml));
   check('3. Checkout refused without "I agree"', (await req('POST', '/checkout', { email })).status === 400);
-  const co = await req('POST', '/checkout', { email, agree: 'yes' });
+  const co = await req('POST', '/checkout', { email, agree: 'yes', adult: 'yes' });
   check('1. Get Started opens Stripe Checkout', co.status === 303 && /^https:\/\/checkout\.stripe\.com\//.test(co.location || ''), co.location ? co.location.slice(0, 40) : String(co.status));
   const csId = (co.location || '').match(/(cs_test_[A-Za-z0-9]+)/)?.[1];
   const cs = await stripe.checkout.sessions.retrieve(csId, { expand: ['line_items'] });

@@ -96,7 +96,9 @@ function amountDueToday(params, priceById) {
 
 // New signup: $4.99 one-time today + $100/month plan with a 30-day trial.
 // No extra-site ($25) items here - a new member has no sites yet.
-function signupParams(p, { email, ref } = {}) {
+function signupParams(p, { email, ref, adult } = {}) {
+  if (!adult) throw new Error('signup needs the 18-or-older confirmation');
+  if (!email) throw new Error('signup needs an email (members sign in with it)');
   const params = {
     mode: 'subscription',
     line_items: [{ price: p.plan.id, quantity: 1 }, { price: p.signup.id, quantity: 1 }],
@@ -104,17 +106,17 @@ function signupParams(p, { email, ref } = {}) {
     cancel_url: `${config.baseUrl}/`,
     payment_method_collection: 'always',
     allow_promotion_codes: false,
-    metadata: { flow: 'signup', terms: TERMS_VERSION },
-    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION } },
+    metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes' },
+    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes' } },
     custom_text: { submit: { message: config.disclosure } },
   };
   if (ref && require('./referrals').validCode(ref)) params.subscription_data.metadata.ref = String(ref).toLowerCase();
-  if (email) params.customer_email = email;
+  params.customer_email = email;
   return params;
 }
-const TERMS_VERSION = 'v2-2026-11-29';
+const TERMS_VERSION = 'v3-2026-11-30'; // v3: members must be 18 or older
 
-async function createCheckout({ email, member, ref }) {
+async function createCheckout({ email, member, ref, adult }) {
   const s = stripe();
   const p = await prices();
   const byId = { [p.signup.id]: p.signup, [p.plan.id]: p.plan, [p.extra.id]: p.extra };
@@ -136,7 +138,7 @@ async function createCheckout({ email, member, ref }) {
     if (member.stripeCustomerId) params.customer = member.stripeCustomerId; else params.customer_email = member.email;
     expectToday = config.plan.monthlyCents + extra * config.plan.extraSiteCents;
   } else {
-    params = signupParams(p, { email, ref });
+    params = signupParams(p, { email, ref, adult });
     expectToday = config.plan.signupCents;
   }
   // Last check before Stripe: what we charge today must equal what the page said.
@@ -203,6 +205,7 @@ async function syncSubscription(sub, actor = 'stripe') {
     updatedAt: now,
   };
   if (sub.metadata?.ref && !m?.referredBy) patch.referredBy = sub.metadata.ref;
+  if (sub.metadata?.age18 === 'yes' && !m?.confirmed18At) patch.confirmed18At = now;
   if (sub.status === 'past_due') patch.pastDueSince = m?.pastDueSince || now;
   else patch.pastDueSince = null;
   let changed;

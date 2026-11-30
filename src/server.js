@@ -67,14 +67,16 @@ app.get('/', (req, res) => res.send(home({ stripeConnected: billing.connected(),
 // ---------- Signup ----------
 app.post('/checkout', wrap(async (req, res) => {
   if (!billing.connected()) return res.status(503).send(page('Not connected', '<p>Payments: Not connected.</p>'));
+  if (req.body.adult !== 'yes') return res.status(400).send(page('18 or older', `<p>Members must be 18 or older. Please check the "I am 18 or older" box.</p><p><a href="/">Back</a></p>`));
   if (req.body.agree !== 'yes') return res.status(400).send(page('Please agree', `<p>Please check the "I agree" box first.</p><p><a href="/">Back</a></p>`));
   const email = String(req.body.email || '').trim().toLowerCase();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).send(page('Check email', '<p>That email looks wrong.</p><p><a href="/">Back</a></p>'));
-  const existing = email ? await billing.memberByEmail(email) : null;
+  // Every member signs in with their email, so it is required up front.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).send(page('Check email', `<p>${email ? 'That email looks wrong.' : 'Please enter your email. It is how you sign in.'}</p><p><a href="/">Back</a></p>`));
+  const existing = await billing.memberByEmail(email);
   // The public form only ever starts a NEW signup ($4.99 today, 30-day start).
   // Former members rejoin from their dashboard, where the rejoin price is shown.
   if (existing) return res.send(page('Already a member', `<p>That email already has a membership${existing.status === 'ended' ? ' that ended. <a href="/login">Sign in</a> to rejoin from your dashboard.' : '. <a href="/login">Sign in</a>.'}</p>`));
-  const session = await billing.createCheckout({ email, ref: req.body.ref });
+  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true });
   res.redirect(303, session.url);
 }));
 

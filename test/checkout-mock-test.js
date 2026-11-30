@@ -32,7 +32,7 @@ let n = 0;
 const id = (p) => `${p}_${++n}`;
 const priceDb = {};
 const NOW = Math.floor(Date.now() / 1000);
-const sub = { id: 'sub_mock1', customer: 'cus_mock1', status: 'trialing', trial_end: NOW + 30 * 86400, metadata: { flow: 'signup' }, items: { data: [] } };
+const sub = { id: 'sub_mock1', customer: 'cus_mock1', status: 'trialing', trial_end: NOW + 30 * 86400, metadata: { flow: 'signup', age18: 'yes' }, items: { data: [] } };
 const csDb = {};
 const mock = {
   prices: {
@@ -74,20 +74,37 @@ async function hook(payload, header) {
   const box = (home.match(/<input type="checkbox" name="agree"[^>]*>/) || [''])[0];
   check('"I agree" box is unchecked and required in the browser', box && /\brequired\b/.test(box) && !/\bchecked\b/.test(box), box);
 
+  const adultBox = (home.match(/<input type="checkbox" name="adult"[^>]*>/) || [''])[0];
+  check('"I am 18 or older" box is unchecked and required in the browser', adultBox && /\brequired\b/.test(adultBox) && !/\bchecked\b/.test(adultBox), adultBox);
+  const emailBox = (home.match(/<input id="email"[^>]*>/) || [''])[0];
+  check('Signup email is required (members sign in with it)', /\brequired\b/.test(emailBox), emailBox);
+
+  // Server refuses without 18+ or without an email
+  for (const form of [{ email: 'a@example.com', agree: 'yes' }, { email: 'a@example.com', agree: 'yes', adult: 'no' }]) {
+    const r = await post('/checkout', form);
+    check(`Server refuses checkout without "18 or older" (${JSON.stringify(form.adult)})`, r.status === 400);
+  }
+  for (const email of ['', '   ', 'not-an-email']) {
+    const r = await post('/checkout', { email, agree: 'yes', adult: 'yes' });
+    check(`Server refuses checkout without a valid email (${JSON.stringify(email)})`, r.status === 400);
+  }
+
   // Server refuses without agree
-  for (const form of [{ email: 'a@example.com' }, { email: 'a@example.com', agree: 'no' }, { email: 'a@example.com', agree: '' }]) {
+  for (const form of [{ email: 'a@example.com', adult: 'yes' }, { email: 'a@example.com', adult: 'yes', agree: 'no' }, { email: 'a@example.com', adult: 'yes', agree: '' }]) {
     const r = await post('/checkout', form);
     check(`Server refuses checkout without "I agree" (${JSON.stringify(form.agree)})`, r.status === 400);
   }
-  check('No Stripe session created without "I agree"', !calls.some((c) => c[0] === 'checkout.sessions.create'));
+  check('No Stripe session created without "I agree", 18+ or email', !calls.some((c) => c[0] === 'checkout.sessions.create'));
 
   // With agree -> exact Checkout params
-  const r = await post('/checkout', { email: 'new-buyer@example.com', agree: 'yes' });
+  const r = await post('/checkout', { email: 'new-buyer@example.com', agree: 'yes', adult: 'yes' });
   check('With "I agree" -> redirect to Stripe Checkout', r.status === 303 && /^https:\/\/checkout\.stripe\.com\//.test(r.location || ''), String(r.status));
   const params = calls.find((c) => c[0] === 'checkout.sessions.create')[1];
   const li = params.line_items.map((l) => ({ ...priceDb[l.price], quantity: l.quantity }));
   check('Wrong $125 price on the lookup key is NOT used', !params.line_items.some((l) => l.price === 'price_wrong'));
   check('mode = subscription', params.mode === 'subscription');
+  check('Stripe gets the member email (their sign-in)', params.customer_email === 'new-buyer@example.com');
+  check('18+ confirmation recorded on the Stripe subscription', params.subscription_data?.metadata?.age18 === 'yes' && params.metadata?.age18 === 'yes');
   check('Line items: $100.00/month x1 + $4.99 one-time x1 only', li.length === 2
     && li.some((p) => p.unit_amount === 10000 && p.recurring?.interval === 'month' && p.quantity === 1)
     && li.some((p) => p.unit_amount === 499 && !p.recurring && p.quantity === 1), li.map((p) => `${p.unit_amount}${p.recurring ? '/mo' : ''}x${p.quantity}`).join(' + '));
@@ -129,6 +146,7 @@ async function hook(payload, header) {
   check('Webhook: good signature accepted', (await hook(payload, good)) === 200);
   const m = await billing.memberByCustomer(sub.customer);
   check('Good webhook turns membership on', m && m.status === 'active' && m.subscriptionStatus === 'trialing' && m.subscriptionId === sub.id);
+  check('Member record shows the 18+ confirmation', !!m?.confirmed18At);
   check('Duplicate webhook is ignored', (await hook(payload, good)) === 200 && (await store.where('members', 'stripeCustomerId', sub.customer)).length === 1);
   const w2 = await fetch(base + '/welcome?session_id=' + csId, { redirect: 'manual' });
   check('After the webhook, /welcome signs the new member in', w2.status === 303 && (w2.headers.get('set-cookie') || '').includes('ios_session='));
@@ -136,7 +154,7 @@ async function hook(payload, header) {
   // Former member can't be routed into a no-trial charge from the public form
   calls.length = 0;
   await store.update('members', m.id, { status: 'ended' });
-  const again = await post('/checkout', { email: 'new-buyer@example.com', agree: 'yes' });
+  const again = await post('/checkout', { email: 'new-buyer@example.com', agree: 'yes', adult: 'yes' });
   check('Public form never starts a rejoin charge for a former member', again.status === 200 && !calls.some((c) => c[0] === 'checkout.sessions.create'));
 
   console.log(`\nAMOUNT DUE TODAY at signup: ${billing.money(dueToday)} (then $100.00/month starting 30 days later)`);

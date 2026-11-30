@@ -27,6 +27,7 @@ function docs() {
 <h2>Your choices</h2><p>Download your data or ask us to delete your account from your dashboard. Deletion is reviewed and done by a person, then confirmed by email.</p>
 <h2>We don't sell your data.</h2><p>Contact: ${contact}</p>`],
     terms: ['Terms of service', `
+<h2>Who can join</h2><p>You must be 18 or older to become a member. You confirm this when you sign up. Each membership has its own email address, and you sign in with it.</p>
 <h2>Membership and price</h2><p class="price"><b>${esc(config.disclosure)}</b></p>
 <ul><li>${$(P.signupCents)} is charged today and makes you a member.</li><li>${$(P.monthlyCents)}/month starts ${P.trialDays} days later and covers building and hosting up to ${P.includedSites} sites.</li>
 <li>Each site after ${P.includedSites} is ${$(P.extraSiteCents)}/month on the same bill. You confirm before any extra site is added.</li>
