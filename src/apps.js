@@ -15,6 +15,7 @@ const DEFAULT_APPS = [
   { name: 'Doom Content Engine', url: 'https://doom-content-engin.com' },
   { name: 'Untitled (Cloud Run)', url: 'https://untitled-328550544428.us-west1.run.app' },
   { name: 'Master Bot Console (AI Studio)', url: 'https://masterbotcosld.ai.studio' },
+  { name: 'Quantum Search AI (AI Studio)', url: 'https://quantum-search-ai.ai.studio' },
 ];
 
 function parse(raw) {
