@@ -16,6 +16,7 @@ const DEFAULT_APPS = [
   { name: 'Untitled (Cloud Run)', url: 'https://untitled-328550544428.us-west1.run.app' },
   { name: 'Master Bot Console (AI Studio)', url: 'https://masterbotcosld.ai.studio' },
   { name: 'Quantum Search AI (AI Studio)', url: 'https://quantum-search-ai.ai.studio' },
+  { name: 'Untitled 5305 (AI Studio)', url: 'https://untitled-5305.ai.studio' },
 ];
 
 function parse(raw) {
