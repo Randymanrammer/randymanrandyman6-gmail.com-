@@ -17,6 +17,7 @@ const DEFAULT_APPS = [
   { name: 'Master Bot Console (AI Studio)', url: 'https://masterbotcosld.ai.studio' },
   { name: 'Quantum Search AI (AI Studio)', url: 'https://quantum-search-ai.ai.studio' },
   { name: 'Untitled 5305 (AI Studio)', url: 'https://untitled-5305.ai.studio' },
+  { name: 'DataStream Bridge (AI Studio)', url: 'https://datastream-bridge.ai.studio' },
 ];
 
 function parse(raw) {

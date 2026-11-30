@@ -60,7 +60,8 @@ Untitled 7298 at `https://untitled-7298.ai.studio`, Untitled 6531 at `https://un
 Untitled 6648 at `https://untitled-6648.ai.studio`, Success Platform at `https://success-platform.ai.studio`,
 Doom Content Engine at `https://doom-content-engin.com`, Untitled (Cloud Run) at
 `https://untitled-328550544428.us-west1.run.app`, Master Bot Console at `https://masterbotcosld.ai.studio`,
-Quantum Search AI at `https://quantum-search-ai.ai.studio`, and Untitled 5305 at `https://untitled-5305.ai.studio`. Owner console -> Connected apps shows each one live (up/down).
+Quantum Search AI at `https://quantum-search-ai.ai.studio`, Untitled 5305 at `https://untitled-5305.ai.studio`,
+and DataStream Bridge at `https://datastream-bridge.ai.studio`. Owner console -> Connected apps shows each one live (up/down).
 Optional Stripe price IDs: `STRIPE_PRICE_SIGNUP`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_EXTRA_SITE` (refused if
 they don't match $4.99 / $100 / $25). Plain settings: see `.env.example`. A missing key only makes its
 feature say "Not connected"; `/api/health` lists missing key NAMES (never values).
