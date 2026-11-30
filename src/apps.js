@@ -22,6 +22,7 @@ const DEFAULT_APPS = [
   { name: 'Master System Orchestrator (Cloud Run)', url: 'https://master-system-orchestrator-328550544428.us-west1.run.app' },
   { name: 'AI Website Builder 2 (Cloud Run)', url: 'https://instant-online-success-ai-website-builder-2-779254500181.us-west1.run.app' },
   { name: 'Advertising Company (AI Studio)', url: 'https://instant-online-success-advertising-company.ai.studio' },
+  { name: 'AI Consulting Firm Hub (Cloud Run)', url: 'https://ai-consulting-firm-hub-193720732377.us-west1.run.app' },
 ];
 
 function parse(raw) {
