@@ -27,6 +27,7 @@ const DEFAULT_APPS = [
   { name: 'Untitled 9385 (AI Studio)', url: 'https://untitled-9385.ai.studio' },
   { name: 'Instant Online Success 2 (Cloud Run)', url: 'https://instant-online-success-2-328550544428.us-west1.run.app' },
   { name: 'Instant Site AI (AI Studio)', url: 'https://instant-site-ai.ai.studio' },
+  { name: 'Nexus Realm (Cloud Run)', url: 'https://nexus-realm-328550544428.us-west1.run.app' },
 ];
 
 function parse(raw) {
