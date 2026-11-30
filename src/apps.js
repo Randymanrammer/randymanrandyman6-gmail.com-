@@ -4,6 +4,7 @@
 const DEFAULT_APPS = [
   { name: 'AI Website Builder (AI Studio)', url: 'https://instant-online-success-ai-website-builder-1.ai.studio' },
   { name: 'The Oracle Success Platform (AI Studio)', url: 'https://the-oracle-success-platform.ai.studio' },
+  { name: 'One Engine Website Builder (Cloud Run)', url: 'https://instant-online-success-one-engine-website-bu-zjns-328550544428.us-west1.run.app' },
 ];
 
 function parse(raw) {
