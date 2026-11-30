@@ -53,7 +53,8 @@ Secrets: `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `RESEND_API_KEY`, `GITHUB_TOKEN`, `CRON_SECRET`, `TOKEN_ENCRYPTION_KEY`, `BUSINESS_MAILING_ADDRESS`, `BOT_SHARED_KEY`.
 Connected apps: plain setting `CONNECTED_APP_URLS` (comma-separated https links, optional `Name=https://...`); blank = the AI Website Builder at
 `https://instant-online-success-ai-website-builder-1.ai.studio` and The Oracle Success Platform at `https://the-oracle-success-platform.ai.studio`, and the One Engine
-Website Builder at `https://instant-online-success-one-engine-website-bu-zjns-328550544428.us-west1.run.app`, and Quantum VR Theater at `https://quantum-vr-theater.ai.studio`. Owner console -> Connected apps shows each one live (up/down).
+Website Builder at `https://instant-online-success-one-engine-website-bu-zjns-328550544428.us-west1.run.app`, Quantum VR Theater at `https://quantum-vr-theater.ai.studio`,
+and Cloud Master Script at `https://cloud-master-script-328550544428.us-west1.run.app`. Owner console -> Connected apps shows each one live (up/down).
 Optional Stripe price IDs: `STRIPE_PRICE_SIGNUP`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_EXTRA_SITE` (refused if
 they don't match $4.99 / $100 / $25). Plain settings: see `.env.example`. A missing key only makes its
 feature say "Not connected"; `/api/health` lists missing key NAMES (never values).

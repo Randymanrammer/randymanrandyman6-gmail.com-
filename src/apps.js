@@ -6,6 +6,7 @@ const DEFAULT_APPS = [
   { name: 'The Oracle Success Platform (AI Studio)', url: 'https://the-oracle-success-platform.ai.studio' },
   { name: 'One Engine Website Builder (Cloud Run)', url: 'https://instant-online-success-one-engine-website-bu-zjns-328550544428.us-west1.run.app' },
   { name: 'Quantum VR Theater (AI Studio)', url: 'https://quantum-vr-theater.ai.studio' },
+  { name: 'Cloud Master Script (Cloud Run)', url: 'https://cloud-master-script-328550544428.us-west1.run.app' },
 ];
 
 function parse(raw) {
