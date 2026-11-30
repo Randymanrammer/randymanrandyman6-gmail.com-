@@ -3,6 +3,7 @@
 // Not secret. Shown on the owner console with a live up/down check (owner-only, server-side).
 const DEFAULT_APPS = [
   { name: 'AI Website Builder (AI Studio)', url: 'https://instant-online-success-ai-website-builder-1.ai.studio' },
+  { name: 'The Oracle Success Platform (AI Studio)', url: 'https://the-oracle-success-platform.ai.studio' },
 ];
 
 function parse(raw) {
