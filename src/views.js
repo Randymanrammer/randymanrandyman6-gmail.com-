@@ -61,12 +61,13 @@ function home({ stripeConnected, user, ref }) {
   <p class="price"><b>${esc(config.disclosure)}</b></p>
   ${stripeConnected ? `
   <form method="post" action="/checkout" id="go">
-    <label for="email">Email (optional, Stripe will ask if blank)</label>
-    <input id="email" name="email" type="email" autocomplete="email">${ref ? `<input type="hidden" name="ref" value="${esc(ref)}"><p class="mut small">A member referred you.</p>` : ''}
+    <label for="email">Email (this is how you sign in)</label>
+    <input id="email" name="email" type="email" autocomplete="email" required>${ref ? `<input type="hidden" name="ref" value="${esc(ref)}"><p class="mut small">A member referred you.</p>` : ''}
+    <label class="check"><input type="checkbox" name="adult" value="yes" id="adult" required> <span>I am 18 or older.</span></label>
     <label class="check"><input type="checkbox" name="agree" value="yes" id="agree" required> <span>I agree: ${esc(config.disclosure)} See the <a href="/legal/terms">Terms</a>, <a href="/legal/refunds">Refund &amp; cancel policy</a> and <a href="/legal/privacy">Privacy policy</a>.</span></label>
     <p><button id="start" type="submit" disabled>Get Started</button></p>
   </form>
-  <script>document.getElementById('agree').addEventListener('change',e=>{document.getElementById('start').disabled=!e.target.checked})</script>`
+  <script>(()=>{const a=document.getElementById('agree'),o=document.getElementById('adult'),b=document.getElementById('start');const u=()=>{b.disabled=!(a.checked&&o.checked)};a.addEventListener('change',u);o.addEventListener('change',u)})()</script>`
     : '<p><button disabled>Get Started</button> <span class="warn">Payments: Not connected</span></p>'}
 </div>
 <div class="card">${featureList()}</div>`, { user });
