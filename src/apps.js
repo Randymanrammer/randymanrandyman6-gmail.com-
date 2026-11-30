@@ -14,6 +14,7 @@ const DEFAULT_APPS = [
   { name: 'Success Platform (AI Studio)', url: 'https://success-platform.ai.studio' },
   { name: 'Doom Content Engine', url: 'https://doom-content-engin.com' },
   { name: 'Untitled (Cloud Run)', url: 'https://untitled-328550544428.us-west1.run.app' },
+  { name: 'Master Bot Console (AI Studio)', url: 'https://masterbotcosld.ai.studio' },
 ];
 
 function parse(raw) {
