@@ -21,6 +21,7 @@ const DEFAULT_APPS = [
   { name: 'Untitled 8991 (AI Studio)', url: 'https://untitled-8991.ai.studio' },
   { name: 'Master System Orchestrator (Cloud Run)', url: 'https://master-system-orchestrator-328550544428.us-west1.run.app' },
   { name: 'AI Website Builder 2 (Cloud Run)', url: 'https://instant-online-success-ai-website-builder-2-779254500181.us-west1.run.app' },
+  { name: 'Advertising Company (AI Studio)', url: 'https://instant-online-success-advertising-company.ai.studio' },
 ];
 
 function parse(raw) {

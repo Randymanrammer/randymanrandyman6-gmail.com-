@@ -63,7 +63,8 @@ Doom Content Engine at `https://doom-content-engin.com`, Untitled (Cloud Run) at
 Quantum Search AI at `https://quantum-search-ai.ai.studio`, Untitled 5305 at `https://untitled-5305.ai.studio`,
 DataStream Bridge at `https://datastream-bridge.ai.studio`, Untitled 8991 at `https://untitled-8991.ai.studio`,
 Master System Orchestrator at `https://master-system-orchestrator-328550544428.us-west1.run.app`,
-and AI Website Builder 2 at `https://instant-online-success-ai-website-builder-2-779254500181.us-west1.run.app`. Owner console -> Connected apps shows each one live (up/down).
+AI Website Builder 2 at `https://instant-online-success-ai-website-builder-2-779254500181.us-west1.run.app`,
+and Advertising Company at `https://instant-online-success-advertising-company.ai.studio`. Owner console -> Connected apps shows each one live (up/down).
 Optional Stripe price IDs: `STRIPE_PRICE_SIGNUP`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_EXTRA_SITE` (refused if
 they don't match $4.99 / $100 / $25). Plain settings: see `.env.example`. A missing key only makes its
 feature say "Not connected"; `/api/health` lists missing key NAMES (never values).
