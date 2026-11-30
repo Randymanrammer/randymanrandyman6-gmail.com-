@@ -18,6 +18,7 @@ const DEFAULT_APPS = [
   { name: 'Quantum Search AI (AI Studio)', url: 'https://quantum-search-ai.ai.studio' },
   { name: 'Untitled 5305 (AI Studio)', url: 'https://untitled-5305.ai.studio' },
   { name: 'DataStream Bridge (AI Studio)', url: 'https://datastream-bridge.ai.studio' },
+  { name: 'Untitled 8991 (AI Studio)', url: 'https://untitled-8991.ai.studio' },
 ];
 
 function parse(raw) {
