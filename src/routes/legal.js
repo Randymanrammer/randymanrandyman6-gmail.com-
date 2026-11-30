@@ -9,6 +9,9 @@ const { page, esc } = require('../views');
 
 const P = config.plan;
 const $ = (c) => '$' + (c / 100).toFixed(2);
+// Date the current terms took effect (matches the terms version recorded at checkout).
+// A fixed date: showing today's date on every visit would misstate when the terms changed.
+const UPDATED = require('../billing').TERMS_VERSION.slice(-10);
 
 function docs() {
   const addr = config.secret('BUSINESS_MAILING_ADDRESS');
@@ -48,7 +51,7 @@ function mount(app) {
   app.get('/legal/:doc', (req, res) => {
     const d = docs()[req.params.doc];
     if (!d) return res.status(404).send(page('Not found', '<h1>Not found</h1>', { user: req.user }));
-    res.send(page(d[0], `<h1>${esc(d[0])}</h1><div class="card">${d[1]}</div><p class="mut small">Last updated ${new Date().toISOString().slice(0, 10)}.</p>`, { user: req.user }));
+    res.send(page(d[0], `<h1>${esc(d[0])}</h1><div class="card">${d[1]}</div><p class="mut small">Last updated ${UPDATED}.</p>`, { user: req.user }));
   });
   // Item 86: opt-out honored right away (GET shows a one-tap button; POST is RFC 8058 one-click).
   const unsub = async (req, res) => {
