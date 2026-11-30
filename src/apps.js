@@ -12,6 +12,7 @@ const DEFAULT_APPS = [
   { name: 'Untitled 6531 (AI Studio)', url: 'https://untitled-6531.ai.studio' },
   { name: 'Untitled 6648 (AI Studio)', url: 'https://untitled-6648.ai.studio' },
   { name: 'Success Platform (AI Studio)', url: 'https://success-platform.ai.studio' },
+  { name: 'Doom Content Engine', url: 'https://doom-content-engin.com' },
 ];
 
 function parse(raw) {
