@@ -4,7 +4,7 @@ delete process.env.CONNECTED_APP_URLS;
 const apps = require('../src/apps');
 const results = [];
 const check = (name, ok) => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); };
-check('Default list has all 11 apps', ['instant-online-success-ai-website-builder-1.ai.studio', 'the-oracle-success-platform.ai.studio', 'instant-online-success-one-engine-website-bu-zjns-328550544428.us-west1.run.app', 'quantum-vr-theater.ai.studio', 'cloud-master-script-328550544428.us-west1.run.app', 'one-file-ai-web-builder.ai.studio', 'untitled-7298.ai.studio', 'untitled-6531.ai.studio', 'untitled-6648.ai.studio', 'success-platform.ai.studio', 'doom-content-engin.com'].every((h) => apps.list().some((a) => a.host === h)));
+check('Default list has all 12 apps', ['instant-online-success-ai-website-builder-1.ai.studio', 'the-oracle-success-platform.ai.studio', 'instant-online-success-one-engine-website-bu-zjns-328550544428.us-west1.run.app', 'quantum-vr-theater.ai.studio', 'cloud-master-script-328550544428.us-west1.run.app', 'one-file-ai-web-builder.ai.studio', 'untitled-7298.ai.studio', 'untitled-6531.ai.studio', 'untitled-6648.ai.studio', 'success-platform.ai.studio', 'doom-content-engin.com', 'untitled-328550544428.us-west1.run.app'].every((h) => apps.list().some((a) => a.host === h)));
 process.env.CONNECTED_APP_URLS = 'Builder=https://a.ai.studio, http://plain.example.com, https://b.run.app/x, https://a.ai.studio, junk';
 const l = apps.list();
 check('Named + plain https entries kept, http/junk/duplicates dropped', l.length === 2 && l[0].name === 'Builder' && l[1].url === 'https://b.run.app/x');
