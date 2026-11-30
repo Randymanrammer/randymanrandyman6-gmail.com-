@@ -20,6 +20,7 @@ const DEFAULT_APPS = [
   { name: 'DataStream Bridge (AI Studio)', url: 'https://datastream-bridge.ai.studio' },
   { name: 'Untitled 8991 (AI Studio)', url: 'https://untitled-8991.ai.studio' },
   { name: 'Master System Orchestrator (Cloud Run)', url: 'https://master-system-orchestrator-328550544428.us-west1.run.app' },
+  { name: 'AI Website Builder 2 (Cloud Run)', url: 'https://instant-online-success-ai-website-builder-2-779254500181.us-west1.run.app' },
 ];
 
 function parse(raw) {
