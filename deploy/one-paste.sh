@@ -4,10 +4,11 @@
 #   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/one-paste.sh?ref=ccr-c2860558-hloo52") #
 # (Works while the repo is public or private: the first part signs GitHub in once, the second downloads this script.)
 # Saves only MISSING keys. Never replaces a key that is already set.
-# Stripe: TEST keys only here. Switching to live is Randy's job.
+# Stripe: test (sk_test_/pk_test_) or live (sk_live_/pk_live_) keys; Randy approved live on 2026-11-30.
+# DEPLOY_BRANCH=<branch> in front of the command deploys that branch instead of the main one.
 P=studio-3817082963-bb722
 OWNER=randymanrandyman6@gmail.com
-BRANCH=ccr-c2860558-hloo52
+BRANCH=${DEPLOY_BRANCH:-ccr-c2860558-hloo52}
 # GitHub sign-in for private repos: does nothing if the repo can already be read; otherwise signs in once with
 # the GitHub CLI (built into Cloud Shell) and lets git use that sign-in. Stores nothing in this repo.
 gh_ready(){ GIT_TERMINAL_PROMPT=0 git ls-remote "$1" >/dev/null 2>&1 && return 0
