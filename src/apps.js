@@ -9,6 +9,7 @@ const DEFAULT_APPS = [
   { name: 'Cloud Master Script (Cloud Run)', url: 'https://cloud-master-script-328550544428.us-west1.run.app' },
   { name: 'One File AI Web Builder (AI Studio)', url: 'https://one-file-ai-web-builder.ai.studio' },
   { name: 'Untitled 7298 (AI Studio)', url: 'https://untitled-7298.ai.studio' },
+  { name: 'Untitled 6531 (AI Studio)', url: 'https://untitled-6531.ai.studio' },
 ];
 
 function parse(raw) {
