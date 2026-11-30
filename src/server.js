@@ -57,7 +57,8 @@ app.get('/api/health', (_req, res) => {
   res.json({
     name: config.brand, site: config.domain, ok: true, up: true, store: config.store,
     stripeMode: billing.connected() ? (billing.isTestMode() ? 'test' : 'live') : 'not connected',
-    missingKeys: missing, missingOptionalSettings: optional, time: new Date().toISOString(),
+    missingKeys: missing, missingOptionalSettings: optional,
+    connectedApps: require('./apps').list().map((a) => a.host), time: new Date().toISOString(),
   });
 });
 app.get('/privacy', (_req, res) => res.redirect(301, '/legal/privacy'));

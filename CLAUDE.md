@@ -51,6 +51,25 @@ The automatic test payment (`npm run test:item20`) only ever runs with a TEST ke
 ## Keys (names only - values live in Secret Manager)
 Secrets: `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`,
 `RESEND_API_KEY`, `GITHUB_TOKEN`, `CRON_SECRET`, `TOKEN_ENCRYPTION_KEY`, `BUSINESS_MAILING_ADDRESS`, `BOT_SHARED_KEY`.
+Connected apps: plain setting `CONNECTED_APP_URLS` (comma-separated https links, optional `Name=https://...`); blank = the AI Website Builder at
+`https://instant-online-success-ai-website-builder-1.ai.studio` and The Oracle Success Platform at `https://the-oracle-success-platform.ai.studio`, and the One Engine
+Website Builder at `https://instant-online-success-one-engine-website-bu-zjns-328550544428.us-west1.run.app`, Quantum VR Theater at `https://quantum-vr-theater.ai.studio`,
+Cloud Master Script at `https://cloud-master-script-328550544428.us-west1.run.app`,
+One File AI Web Builder at `https://one-file-ai-web-builder.ai.studio`,
+Untitled 7298 at `https://untitled-7298.ai.studio`, Untitled 6531 at `https://untitled-6531.ai.studio`,
+Untitled 6648 at `https://untitled-6648.ai.studio`, Success Platform at `https://success-platform.ai.studio`,
+Doom Content Engine at `https://doom-content-engin.com`, Untitled (Cloud Run) at
+`https://untitled-328550544428.us-west1.run.app`, Master Bot Console at `https://masterbotcosld.ai.studio`,
+Quantum Search AI at `https://quantum-search-ai.ai.studio`, Untitled 5305 at `https://untitled-5305.ai.studio`,
+DataStream Bridge at `https://datastream-bridge.ai.studio`, Untitled 8991 at `https://untitled-8991.ai.studio`,
+Master System Orchestrator at `https://master-system-orchestrator-328550544428.us-west1.run.app`,
+AI Website Builder 2 at `https://instant-online-success-ai-website-builder-2-779254500181.us-west1.run.app`,
+Advertising Company at `https://instant-online-success-advertising-company.ai.studio`,
+AI Consulting Firm Hub at `https://ai-consulting-firm-hub-193720732377.us-west1.run.app`,
+Instant Success Holodeck at `https://instant-success-holodeck.ai.studio`, Untitled 9385 at `https://untitled-9385.ai.studio`,
+Instant Online Success 2 at `https://instant-online-success-2-328550544428.us-west1.run.app`,
+Instant Site AI at `https://instant-site-ai.ai.studio`,
+and Nexus Realm at `https://nexus-realm-328550544428.us-west1.run.app`. Owner console -> Connected apps shows each one live (up/down).
 Optional Stripe price IDs: `STRIPE_PRICE_SIGNUP`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_EXTRA_SITE` (refused if
 they don't match $4.99 / $100 / $25). Plain settings: see `.env.example`. A missing key only makes its
 feature say "Not connected"; `/api/health` lists missing key NAMES (never values).
