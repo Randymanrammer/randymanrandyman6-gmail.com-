@@ -10,7 +10,7 @@ const features = [
   F('signup', 'Sign up online: $4.99 today, first $100 bill 30 days later', true, ['STRIPE_SECRET_KEY']),
   F('sites3', 'Up to 3 sites built and hosted on the $100 plan', true, ['STRIPE_SECRET_KEY']),
   F('extra', 'Extra sites: $25/month each, add or remove anytime', true, ['STRIPE_SECRET_KEY']),
-  F('cancel', 'Cancel online in 2 taps; access stays until your paid period ends', true, ['STRIPE_SECRET_KEY']),
+  F('cancel', 'Cancel anytime; access stays until your paid period ends', true, ['STRIPE_SECRET_KEY']),
   F('billing', 'Billing page: next bill, card on file, past invoices', true, ['STRIPE_SECRET_KEY']),
   F('rejoin', 'Rejoin anytime and get your sites back', true, ['STRIPE_SECRET_KEY']),
   F('builder', 'Site builder: chat + live preview, tap to edit, undo/redo, version history', true),

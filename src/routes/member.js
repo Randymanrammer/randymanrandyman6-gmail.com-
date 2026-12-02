@@ -32,7 +32,7 @@ const GUIDES = [
   ['forms', 'Forms and leads', 'Contact, quote and booking forms send messages to your Leads inbox and your email. In Leads, tap "Draft reply with AI" to get a draft you can edit before sending.'],
   ['domain', 'Your web address', `Every site has a backup address ${config.domain}/s/your-site. Custom domains: open your site's "Domain" page for step-by-step DNS help.`],
   ['ai', 'AI tools', 'In the builder tap "AI": rewrite text, make FAQs from your details, a Spanish version, social posts and AI images. Nothing changes until you approve. Your monthly AI allowance is on the dashboard.'],
-  ['billing', 'Billing and cancelling', 'Billing shows your next charge, card and invoices. To cancel: Dashboard → Membership → Cancel. You keep access until your paid period ends.'],
+  ['billing', 'Billing and cancelling', 'Billing shows your next charge, card and invoices. To cancel, use the "Cancel my plan" link at the bottom of every page (it opens an email to us). You keep access until your paid period ends.'],
   ['data', 'Your data', 'Dashboard → Your data: download everything as a file, or request account deletion (a person reviews it).'],
 ];
 

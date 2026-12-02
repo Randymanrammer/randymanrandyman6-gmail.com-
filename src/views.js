@@ -35,13 +35,13 @@ function skinCss(skin) {
 
 function page(title, body, { user, flash } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} - ${esc(config.brand)}</title><style>${CSS}${skinCss(user?.skin)}
+<title>${esc(title)} - ${esc(config.brand)}</title><meta name="description" content="${esc(config.description)}"><style>${CSS}${skinCss(user?.skin)}
 footer.site{border-top:1px solid var(--line);margin-top:30px;padding:16px;font-size:14px;color:var(--mut);text-align:center}footer.site a{margin:0 6px}
 .skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--card);padding:8px}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}</style></head><body>
 <a class="skip" href="#main">Skip to content</a>
 <nav aria-label="Main"><a class="brand" href="/">${esc(config.brand)}</a>${user ? `<a href="/dashboard">Dashboard</a><a href="/leads">Leads</a><a href="/billing">Billing</a><a href="/help">Help</a>${user.isOwner ? '<a href="/owner">Owner</a>' : ''}<form method="post" action="/logout" style="margin:0"><button class="sec" style="padding:6px 12px;min-height:0">Sign out</button></form>` : '<a href="/templates">Templates</a><a href="/help">Help</a><a href="/login">Sign in</a>'}</nav>
 <main class="wrap" id="main">${flash ? `<p class="flash" role="status">${esc(flash)}</p>` : ''}${body}</main>
-<footer class="site"><a href="/legal/privacy">Privacy</a><a href="/legal/terms">Terms</a><a href="/legal/refunds">Refund &amp; cancel policy</a><a href="/status">Status</a><br>&copy; ${new Date().getUTCFullYear()} ${esc(config.businessName)} · We use one essential sign-in cookie and no tracking cookies.</footer></body></html>`;
+<footer class="site"><a href="${config.links.terms}">Terms</a><a href="${config.links.privacy}">Privacy</a><a href="${config.links.refund}">Refund and cancellation</a><a href="${config.links.cancel}">Cancel my plan</a><a href="/status">Status</a><br>&copy; ${new Date().getUTCFullYear()} ${esc(config.businessName)} · ${esc(config.businessAddress)} · <a href="tel:+17025261042">${esc(config.businessPhone)}</a> · <a href="mailto:${esc(config.contactEmail)}">${esc(config.contactEmail)}</a><br>We use one essential sign-in cookie and no tracking cookies.</footer></body></html>`;
 }
 
 function featureList() {
@@ -52,23 +52,29 @@ function featureList() {
 ${nc.length || soon.length ? `<h3>Coming soon</h3><ul class="mut">${nc.map((f) => `<li>${esc(f.label)} - Coming soon (being connected)</li>`).join('')}${soon.map((f) => `<li>${esc(f.label)} - Coming soon</li>`).join('')}</ul>` : ''}`;
 }
 
+const buyButton = () => `<p><a class="btn" href="${config.paymentLink}" target="_blank" rel="noopener">Get started for $4.99</a></p>
+<p class="mut">${esc(config.buyNote)}</p>`;
+
 function home({ stripeConnected, user, ref }) {
   return page('Websites for your business', `
 <h1>Your business online, built and hosted for you.</h1>
 <p class="mut">${esc(config.businessName)}</p>
-<div class="card">
+${buyButton()}
+<div class="card" id="pricing">
   <h2 style="margin-top:0">Membership</h2>
   <p class="price"><b>${esc(config.disclosure)}</b></p>
+  ${buyButton()}
   ${stripeConnected ? `
+  <h3>Or sign up with your email</h3>
   <form method="post" action="/checkout" id="go">
     <label for="email">Email (this is how you sign in)</label>
     <input id="email" name="email" type="email" autocomplete="email" required>${ref ? `<input type="hidden" name="ref" value="${esc(ref)}"><p class="mut small">A member referred you.</p>` : ''}
     <label class="check"><input type="checkbox" name="adult" value="yes" id="adult" required> <span>I am 18 or older.</span></label>
-    <label class="check"><input type="checkbox" name="agree" value="yes" id="agree" required> <span>I agree: ${esc(config.disclosure)} See the <a href="/legal/terms">Terms</a>, <a href="/legal/refunds">Refund &amp; cancel policy</a> and <a href="/legal/privacy">Privacy policy</a>.</span></label>
+    <label class="check"><input type="checkbox" name="agree" value="yes" id="agree" required> <span>I agree: ${esc(config.disclosure)} See the <a href="${config.links.terms}">Terms</a>, <a href="${config.links.refund}">Refund and cancellation policy</a> and <a href="${config.links.privacy}">Privacy policy</a>.</span></label>
     <p><button id="start" type="submit" disabled>Get Started</button></p>
   </form>
   <script>(()=>{const a=document.getElementById('agree'),o=document.getElementById('adult'),b=document.getElementById('start');const u=()=>{b.disabled=!(a.checked&&o.checked)};a.addEventListener('change',u);o.addEventListener('change',u)})()</script>`
-    : '<p><button disabled>Get Started</button> <span class="warn">Payments: Not connected</span></p>'}
+    : '<p class="mut">Email sign-up: <span class="warn">Not connected</span></p>'}
 </div>
 <div class="card">${featureList()}</div>`, { user });
 }
