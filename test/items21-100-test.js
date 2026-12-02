@@ -594,8 +594,10 @@ const jwt = (payload, key = privateKey, kid = KID) => {
   // ===== 84, 85 legal =====
   const lg = await Promise.all(['privacy', 'terms', 'refunds'].map((x) => request('GET', '/legal/' + x)));
   const home = await request('GET', '/');
-  check(84, 'Privacy, terms, refund/cancel pages; in footer', lg.every((x) => x.status === 200) && ['/legal/privacy', '/legal/terms', '/legal/refunds'].every((u) => home.text.includes(`href="${u}"`)));
-  check(84, 'Linked at checkout ("I agree" step)', /I agree:[^<]*See the <a href="\/legal\/terms">/.test(home.text) || home.text.includes('Payments: Not connected'));
+  const PL = config.links;
+  check(84, 'Privacy, terms, refund/cancel links forward to the published pages; in footer', lg.every((x) => x.status === 301) && [PL.privacy, PL.terms, PL.refund, PL.cancel].every((u) => home.text.includes(`href="${u}"`)));
+  check(84, 'Linked at checkout ("I agree" step)', home.text.includes(`See the <a href="${PL.terms}">`) || home.text.includes('Not connected'));
+  check(84, 'Get started for $4.99 opens the payment link in a new tab', (home.text.match(new RegExp(`href="${config.paymentLink}" target="_blank"`, 'g')) || []).length >= 2 && home.text.includes(config.buyNote.replace("'", '&#39;')) );
   check(85, 'Cookie notice (one essential cookie, no tracking)', home.text.includes('one essential sign-in cookie'));
   r = await request('GET', '/s/test-bakery/privacy');
   check(84, 'Member sites with forms get a privacy page in the footer', r.status === 200 && (await request('GET', '/s/test-bakery/')).text.includes('/s/test-bakery/privacy'));

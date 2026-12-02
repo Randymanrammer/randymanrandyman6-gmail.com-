@@ -48,6 +48,20 @@ const config = {
 };
 
 config.disclosure =
-  '$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.';
+  '$4.99 to start, then $100 per month starting 30 days after sign-up, for up to 3 websites, plus $25 per month for each extra website. Cancel anytime.';
+
+// Public business details, payment link and policy links (set by Randy, 2026-12-02).
+config.paymentLink = 'https://buy.stripe.com/fZu9AU6Jd1wS3tJgOseEo01';
+config.buyNote = "$4.99 to start, then $100 per month after 30 days. Cancel anytime. After you pay, we'll email you to get your website started.";
+config.businessAddress = '4378 Wyoming Avenue, Las Vegas, NV';
+config.businessPhone = '702-526-1042';
+config.contactEmail = 'randymanrandyman6@gmail.com';
+config.description = 'Instant Online Success builds and hosts websites for small businesses: build up to 3 sites with a chat builder and live preview, publish them, and manage them online.';
+config.links = {
+  terms: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/terms',
+  privacy: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/privacy',
+  refund: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/refund',
+  cancel: 'mailto:randymanrandyman6@gmail.com?subject=Cancel%20my%20Instant%20Online%20Success%20plan',
+};
 
 module.exports = config;

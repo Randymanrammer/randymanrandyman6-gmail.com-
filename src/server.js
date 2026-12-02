@@ -61,8 +61,9 @@ app.get('/api/health', (_req, res) => {
     connectedApps: require('./apps').list().map((a) => a.host), time: new Date().toISOString(),
   });
 });
-app.get('/privacy', (_req, res) => res.redirect(301, '/legal/privacy'));
-app.get('/terms', (_req, res) => res.redirect(301, '/legal/terms'));
+app.get('/privacy', (_req, res) => res.redirect(301, config.links.privacy));
+app.get('/terms', (_req, res) => res.redirect(301, config.links.terms));
+app.get('/refund', (_req, res) => res.redirect(301, config.links.refund));
 app.get('/', (req, res) => res.send(home({ stripeConnected: billing.connected(), user: req.user, ref: require('./referrals').validCode(req.query.ref) ? String(req.query.ref) : '' })));
 
 // ---------- Signup ----------

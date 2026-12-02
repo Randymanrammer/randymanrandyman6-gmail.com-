@@ -237,7 +237,7 @@ async function welcome(m) {
 <li><b>Pick a template</b>, then tap any text in the preview to change it.</li>
 <li><b>Publish</b> with one tap.</li><li><b>Add your domain</b> (optional).</li></ol>
 <p>Short how-to guides: <a href="${config.baseUrl}/help">${config.baseUrl}/help</a></p>
-<p>Your first $100.00 bill is ${m.trialEnd ? 'on ' + fmtDate(m.trialEnd) : '30 days after signup'}. We'll remind you 7 days before. Cancel anytime from the dashboard.</p>`,
+<p>Your first $100.00 bill is ${m.trialEnd ? 'on ' + fmtDate(m.trialEnd) : '30 days after signup'}. We'll remind you 7 days before. Cancel anytime: <a href="${config.links.cancel}">Cancel my plan</a>.</p>`,
   });
 }
 

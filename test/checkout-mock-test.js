@@ -66,7 +66,7 @@ async function hook(payload, header) {
 (async () => {
   const server = http.createServer(app).listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
-  const TERMS = '$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.';
+  const TERMS = '$4.99 to start, then $100 per month starting 30 days after sign-up, for up to 3 websites, plus $25 per month for each extra website. Cancel anytime.';
 
   // Page shows exact terms + unchecked, required agree box
   const home = await (await fetch(base + '/')).text();

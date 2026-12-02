@@ -15,7 +15,7 @@ async function daily(now = Date.now()) {
         const amount = config.plan.monthlyCents + (m.extraSitesBilled || 0) * config.plan.extraSiteCents;
         const r = await sendEmail({
           to: m.email, kind: 'trial_reminder', subject: `Reminder: your first ${billing.money(amount)} bill is on ${billing.fmtDate(m.trialEnd)}`,
-          html: `<p>Your first monthly charge of <b>${billing.money(amount)}</b> is on <b>${billing.fmtDate(m.trialEnd)}</b>.</p><p>Don't want it? <a href="${config.baseUrl}/dashboard#cancel">Cancel online here</a> before then and you won't be charged.</p>`,
+          html: `<p>Your first monthly charge of <b>${billing.money(amount)}</b> is on <b>${billing.fmtDate(m.trialEnd)}</b>.</p><p>Don't want it? <a href="${config.links.cancel}">Cancel my plan</a> (email us) before then and you won't be charged.</p>`,
         });
         if (r.status === 'sent') { await store.update('members', m.id, { reminderSentFor: m.trialEnd }); reminders++; }
       }
