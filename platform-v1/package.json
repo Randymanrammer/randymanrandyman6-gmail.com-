@@ -1,0 +1,24 @@
+{
+  "name": "instant-online-success-platform",
+  "version": "1.0.0",
+  "description": "Instant Online Success Platform v1 + Bots v1 (Cloud Run, project studio-6940633442-14aec)",
+  "main": "src/server.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
+    "express": "^5.3.0",
+    "google-auth-library": "^10.9.1",
+    "stripe": "^23.2.0"
+  },
+  "optionalDependencies": {
+    "oracledb": "^6.10.0"
+  }
+}

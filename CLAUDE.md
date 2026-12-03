@@ -93,3 +93,7 @@ feature say "Not connected"; `/api/health` lists missing key NAMES (never values
 - Don't ask questions. Collect anything that needs Randy under "ONLY RANDY CAN DO".
 - Anything needing Google Cloud (secrets, redeploys): don't run it; list the exact secret names and commands.
 - Build on existing open-PR work. Never undo it. Don't merge or open PRs without the coordinator.
+
+## Second app in this repo: `platform-v1/`
+Instant Online Success Platform v1 + Bots v1 for project studio-6940633442-14aec (us-west1, service
+`instant-online-success-platform`). Its own package, tests and deploy script; see `platform-v1/CLAUDE.md`.
