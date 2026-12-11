@@ -18,6 +18,8 @@ Signup form also requires an email (members sign in with it by emailed link) and
 on the Stripe subscription (`age18`) and the member record (`confirmed18At`).
 Stripe Checkout = `mode=subscription`, `$100/month` price with `trial_period_days=30`, plus a one-time
 `$4.99` price. Extra sites ($25/month) are never charged at signup. Amount due today = $4.99.
+Enrollment first: `/checkout` saves an `enrollments` record (email, 18+, price consent) BEFORE Stripe, and its ID rides on the
+Checkout Session (`client_reference_id` + metadata); the webhook marks that exact enrollment `paid`.
 Membership turns on ONLY from the signature-checked Stripe webhook (`/webhooks/stripe`), never from
 the success redirect. Cancel: Dashboard -> Membership -> Cancel membership.
 

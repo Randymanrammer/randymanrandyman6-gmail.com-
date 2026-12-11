@@ -96,9 +96,10 @@ function amountDueToday(params, priceById) {
 
 // New signup: $4.99 one-time today + $100/month plan with a 30-day trial.
 // No extra-site ($25) items here - a new member has no sites yet.
-function signupParams(p, { email, ref, adult } = {}) {
+function signupParams(p, { email, ref, adult, enrollment } = {}) {
   if (!adult) throw new Error('signup needs the 18-or-older confirmation');
   if (!email) throw new Error('signup needs an email (members sign in with it)');
+  if (!enrollment) throw new Error('signup needs a saved enrollment record first');
   const params = {
     mode: 'subscription',
     line_items: [{ price: p.plan.id, quantity: 1 }, { price: p.signup.id, quantity: 1 }],
@@ -106,8 +107,9 @@ function signupParams(p, { email, ref, adult } = {}) {
     cancel_url: `${config.baseUrl}/`,
     payment_method_collection: 'always',
     allow_promotion_codes: false,
-    metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes' },
-    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes' } },
+    client_reference_id: enrollment,
+    metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', enrollment },
+    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', enrollment } },
     custom_text: { submit: { message: config.disclosure } },
   };
   if (ref && require('./referrals').validCode(ref)) params.subscription_data.metadata.ref = String(ref).toLowerCase();
@@ -116,7 +118,7 @@ function signupParams(p, { email, ref, adult } = {}) {
 }
 const TERMS_VERSION = 'v3-2026-11-30'; // v3: members must be 18 or older
 
-async function createCheckout({ email, member, ref, adult }) {
+async function createCheckout({ email, member, ref, adult, enrollment }) {
   const s = stripe();
   const p = await prices();
   const byId = { [p.signup.id]: p.signup, [p.plan.id]: p.plan, [p.extra.id]: p.extra };
@@ -138,13 +140,14 @@ async function createCheckout({ email, member, ref, adult }) {
     if (member.stripeCustomerId) params.customer = member.stripeCustomerId; else params.customer_email = member.email;
     expectToday = config.plan.monthlyCents + extra * config.plan.extraSiteCents;
   } else {
-    params = signupParams(p, { email, ref, adult });
+    params = signupParams(p, { email, ref, adult, enrollment });
     expectToday = config.plan.signupCents;
   }
   // Last check before Stripe: what we charge today must equal what the page said.
   const due = amountDueToday(params, byId);
   if (due !== expectToday) throw new Error(`checkout amount mismatch: ${due} != ${expectToday}`);
   const session = await s.checkout.sessions.create(params);
+  if (enrollment) await store.update('enrollments', enrollment, { status: 'checkout_started', checkoutSessionId: session.id, updatedAt: new Date().toISOString() });
   await oracle(email || member?.email || 'visitor', rejoin ? 'checkout.rejoin.started' : 'checkout.signup.started', { checkoutSession: session.id, dueTodayCents: due });
   return session;
 }
@@ -206,6 +209,7 @@ async function syncSubscription(sub, actor = 'stripe') {
   };
   if (sub.metadata?.ref && !m?.referredBy) patch.referredBy = sub.metadata.ref;
   if (sub.metadata?.age18 === 'yes' && !m?.confirmed18At) patch.confirmed18At = now;
+  if (sub.metadata?.enrollment && !m?.enrollmentId) patch.enrollmentId = sub.metadata.enrollment;
   if (sub.status === 'past_due') patch.pastDueSince = m?.pastDueSince || now;
   else patch.pastDueSince = null;
   let changed;
@@ -251,6 +255,30 @@ function hostingAllowed(m) {
   return false;
 }
 
+// ---------- Enrollment ----------
+// Saved BEFORE any payment, so a payment can never exist without one: the
+// record ID rides on the Stripe Checkout Session (client_reference_id +
+// metadata), and only the signature-checked webhook marks it paid.
+async function startEnrollment({ email, ref }) {
+  const now = new Date().toISOString();
+  return store.add('enrollments', {
+    email: String(email).toLowerCase(), status: 'started', terms: TERMS_VERSION,
+    confirmed18At: now, agreedToPriceAt: now, ref: ref && require('./referrals').validCode(ref) ? String(ref).toLowerCase() : null,
+    createdAt: now, updatedAt: now,
+  });
+}
+async function markEnrollment(cs, member) {
+  const eid = cs.client_reference_id || cs.metadata?.enrollment;
+  if (!eid) return;
+  const e = await store.get('enrollments', eid);
+  if (!e) { await oracle('stripe', 'enrollment.missing', { enrollment: eid, checkoutSession: cs.id }); return; }
+  if (e.checkoutSessionId && e.checkoutSessionId !== cs.id) { await oracle('stripe', 'enrollment.session_mismatch', { enrollment: eid, checkoutSession: cs.id }); return; }
+  if (!member) return; // e.g. email conflict: leave it unpaid, logged by syncSubscription
+  const now = new Date().toISOString();
+  await store.update('enrollments', eid, { status: 'paid', memberId: member.id, paidAt: now, updatedAt: now });
+  await oracle('stripe', 'enrollment.paid', { enrollment: eid, member: member.id });
+}
+
 // ---------- Webhook ----------
 function constructEvent(rawBody, signature) {
   const secret = config.secret('STRIPE_WEBHOOK_SECRET');
@@ -266,7 +294,8 @@ async function handleEvent(event) {
   const o = event.data.object;
   switch (event.type) {
     case 'checkout.session.completed': {
-      if (o.subscription) await syncSubscription(await s.subscriptions.retrieve(o.subscription), 'stripe:checkout');
+      const m = o.subscription ? await syncSubscription(await s.subscriptions.retrieve(o.subscription), 'stripe:checkout') : null;
+      await markEnrollment(o, m);
       break;
     }
     case 'customer.subscription.created':
@@ -443,7 +472,7 @@ async function executeApprovedRefund(approval, ownerEmail) {
 module.exports = {
   stripe, connected, isTestMode, prices, amountDueToday, signupParams, priceMatches, TERMS_VERSION,
   _setClientForTests: (c) => { _stripe = c; _prices = null; },
-  money, fmtDate, createCheckout, syncSubscription, hostingAllowed,
+  money, fmtDate, createCheckout, startEnrollment, syncSubscription, hostingAllowed,
   constructEvent, handleEvent, activeSites, extraSitesNeeded, setExtraSites, cancel, resume,
   billingSummary, portalUrl, requestRefund, executeApprovedRefund, memberByEmail, memberByCustomer, welcome, LOOKUP,
 };

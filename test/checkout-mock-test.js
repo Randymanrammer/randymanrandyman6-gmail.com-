@@ -33,6 +33,7 @@ const id = (p) => `${p}_${++n}`;
 const priceDb = {};
 const NOW = Math.floor(Date.now() / 1000);
 const sub = { id: 'sub_mock1', customer: 'cus_mock1', status: 'trialing', trial_end: NOW + 30 * 86400, metadata: { flow: 'signup', age18: 'yes' }, items: { data: [] } };
+let enrollmentId = null;
 const csDb = {};
 const mock = {
   prices: {
@@ -95,6 +96,7 @@ async function hook(payload, header) {
     check(`Server refuses checkout without "I agree" (${JSON.stringify(form.agree)})`, r.status === 400);
   }
   check('No Stripe session created without "I agree", 18+ or email', !calls.some((c) => c[0] === 'checkout.sessions.create'));
+  check('No enrollment saved for refused forms', (await store.all('enrollments')).length === 0);
 
   // With agree -> exact Checkout params
   const r = await post('/checkout', { email: 'new-buyer@example.com', agree: 'yes', adult: 'yes' });
@@ -104,6 +106,9 @@ async function hook(payload, header) {
   check('Wrong $125 price on the lookup key is NOT used', !params.line_items.some((l) => l.price === 'price_wrong'));
   check('mode = subscription', params.mode === 'subscription');
   check('Stripe gets the member email (their sign-in)', params.customer_email === 'new-buyer@example.com');
+  const enr = params.client_reference_id && await store.get('enrollments', params.client_reference_id);
+  check('Enrollment saved BEFORE payment, ID sent to Stripe', !!enr && enr.email === 'new-buyer@example.com' && enr.status === 'checkout_started' && !!enr.confirmed18At && !!enr.agreedToPriceAt
+    && params.metadata?.enrollment === enr.id && params.subscription_data?.metadata?.enrollment === enr.id);
   check('18+ confirmation recorded on the Stripe subscription', params.subscription_data?.metadata?.age18 === 'yes' && params.metadata?.age18 === 'yes');
   check('Line items: $100.00/month x1 + $4.99 one-time x1 only', li.length === 2
     && li.some((p) => p.unit_amount === 10000 && p.recurring?.interval === 'month' && p.quantity === 1)
@@ -129,12 +134,13 @@ async function hook(payload, header) {
 
   // /welcome before the webhook: no member created
   const csId = Object.keys(csDb)[0];
+  enrollmentId = params.client_reference_id; sub.metadata.enrollment = enrollmentId;
   Object.assign(csDb[csId], { status: 'complete', subscription: sub.id, customer: sub.customer });
   const w = await fetch(base + '/welcome?session_id=' + csId, { redirect: 'manual' });
   check('Success redirect does NOT turn membership on', w.status === 200 && !(await billing.memberByCustomer(sub.customer)) && !(w.headers.get('set-cookie') || '').includes('ios_session='));
 
   // Webhook
-  const event = { id: 'evt_mock_1', object: 'event', type: 'checkout.session.completed', created: NOW, data: { object: { id: csId, object: 'checkout.session', subscription: sub.id, customer: sub.customer } } };
+  const event = { id: 'evt_mock_1', object: 'event', type: 'checkout.session.completed', created: NOW, data: { object: { id: csId, object: 'checkout.session', client_reference_id: enrollmentId, metadata: { enrollment: enrollmentId }, subscription: sub.id, customer: sub.customer } } };
   const payload = JSON.stringify(event);
   check('Webhook: missing signature rejected', (await hook(payload, '')) === 400);
   check('Webhook: forged signature rejected', (await hook(payload, `t=${NOW},v1=${'0'.repeat(64)}`)) === 400);
@@ -143,10 +149,13 @@ async function hook(payload, header) {
   const good = Stripe.webhooks.generateTestHeaderString({ payload, secret: process.env.STRIPE_WEBHOOK_SECRET });
   check('Webhook: tampered body rejected', (await hook(payload.replace('evt_mock_1', 'evt_mock_2'), good)) === 400);
   check('No member after rejected webhooks', !(await billing.memberByCustomer(sub.customer)));
+  check('Enrollment still unpaid after rejected webhooks and /welcome', (await store.get('enrollments', enrollmentId)).status === 'checkout_started');
   check('Webhook: good signature accepted', (await hook(payload, good)) === 200);
   const m = await billing.memberByCustomer(sub.customer);
   check('Good webhook turns membership on', m && m.status === 'active' && m.subscriptionStatus === 'trialing' && m.subscriptionId === sub.id);
   check('Member record shows the 18+ confirmation', !!m?.confirmed18At);
+  const paidEnr = await store.get('enrollments', enrollmentId);
+  check('Webhook marks that exact enrollment paid', paidEnr.status === 'paid' && paidEnr.memberId === m.id && m.enrollmentId === enrollmentId);
   check('Duplicate webhook is ignored', (await hook(payload, good)) === 200 && (await store.where('members', 'stripeCustomerId', sub.customer)).length === 1);
   const w2 = await fetch(base + '/welcome?session_id=' + csId, { redirect: 'manual' });
   check('After the webhook, /welcome signs the new member in', w2.status === 303 && (w2.headers.get('set-cookie') || '').includes('ios_session='));

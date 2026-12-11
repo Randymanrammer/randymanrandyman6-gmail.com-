@@ -78,7 +78,9 @@ app.post('/checkout', wrap(async (req, res) => {
   // The public form only ever starts a NEW signup ($4.99 today, 30-day start).
   // Former members rejoin from their dashboard, where the rejoin price is shown.
   if (existing) return res.send(page('Already a member', `<p>That email already has a membership${existing.status === 'ended' ? ' that ended. <a href="/login">Sign in</a> to rejoin from your dashboard.' : '. <a href="/login">Sign in</a>.'}</p>`));
-  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true });
+  // Enrollment is saved first; the Stripe checkout carries its ID.
+  const enrollment = await billing.startEnrollment({ email, ref: req.body.ref });
+  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true, enrollment });
   res.redirect(303, session.url);
 }));
 
