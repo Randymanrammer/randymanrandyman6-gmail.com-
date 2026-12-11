@@ -73,8 +73,8 @@ async function loadPrices() {
     });
   }
   return {
-    signup: await ensure('signup', 'Instant Online Success membership signup'),
-    plan: await ensure('plan', 'Instant Online Success plan (up to 3 sites built and hosted)'),
+    signup: await ensure('signup', `${config.businessName} membership signup`),
+    plan: await ensure('plan', `${config.businessName} plan (up to 3 sites built and hosted)`),
     extra: await ensure('extra', 'Extra site (4th and up)'),
   };
 }
@@ -108,8 +108,8 @@ function signupParams(p, { email, ref, adult, enrollment } = {}) {
     payment_method_collection: 'always',
     allow_promotion_codes: false,
     client_reference_id: enrollment,
-    metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', enrollment },
-    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', enrollment } },
+    metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', enrollment, builder: config.builderId },
+    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', enrollment, builder: config.builderId } },
     custom_text: { submit: { message: config.disclosure } },
   };
   if (ref && require('./referrals').validCode(ref)) params.subscription_data.metadata.ref = String(ref).toLowerCase();
@@ -134,7 +134,7 @@ async function createCheckout({ email, member, ref, adult, enrollment }) {
       success_url: `${config.baseUrl}/welcome?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${config.baseUrl}/dashboard`,
       payment_method_collection: 'always', allow_promotion_codes: false,
-      metadata: { flow: 'rejoin' }, subscription_data: { metadata: { flow: 'rejoin' } },
+      metadata: { flow: 'rejoin', builder: config.builderId }, subscription_data: { metadata: { flow: 'rejoin', builder: config.builderId } },
       custom_text: { submit: { message: `$100.00/month starting today${extra ? ` plus $25/month for ${extra} extra site${extra > 1 ? 's' : ''}` : ''}. Cancel anytime online.` } },
     };
     if (member.stripeCustomerId) params.customer = member.stripeCustomerId; else params.customer_email = member.email;
@@ -288,10 +288,28 @@ function constructEvent(rawBody, signature) {
 
 const invoiceSubId = (inv) => inv.parent?.subscription_details?.subscription || inv.subscription || null;
 
+// Several builders can share one Stripe account, and Stripe sends every event
+// to every webhook. Each builder only acts on its own (metadata.builder).
+// Untagged (older) subscriptions belong to Builder #1.
+const forThisBuilder = (meta) => (meta?.builder || 'builder-1') === config.builderId;
+async function eventBuilderMeta(event, s) {
+  const o = event.data.object;
+  if (event.type === 'checkout.session.completed' && o.metadata?.builder) return o.metadata;
+  const subId = event.type.startsWith('customer.subscription.') ? o.id
+    : event.type === 'checkout.session.completed' ? o.subscription : invoiceSubId(o);
+  if (event.type.startsWith('customer.subscription.') && o.metadata?.builder) return o.metadata;
+  if (!subId) return o.metadata || {};
+  try { return (await s.subscriptions.retrieve(subId)).metadata || {}; } catch { return o.metadata || {}; }
+}
+
 async function handleEvent(event) {
   if (await store.get('stripe_events', event.id)) return 'duplicate';
   const s = stripe();
   const o = event.data.object;
+  if (!forThisBuilder(await eventBuilderMeta(event, s))) {
+    await store.set('stripe_events', event.id, { type: event.type, at: new Date().toISOString(), skipped: 'other builder' });
+    return 'other-builder';
+  }
   switch (event.type) {
     case 'checkout.session.completed': {
       const m = o.subscription ? await syncSubscription(await s.subscriptions.retrieve(o.subscription), 'stripe:checkout') : null;
@@ -429,7 +447,7 @@ async function portalUrl(member) {
     const mine = existing.data.find((c) => c.metadata?.app === 'ios');
     _portalConfig = mine || await s.billingPortal.configurations.create({
       metadata: { app: 'ios' },
-      business_profile: { headline: 'Instant Online Success - billing' },
+      business_profile: { headline: `${config.brand} - billing` },
       features: {
         payment_method_update: { enabled: true },
         invoice_history: { enabled: true },

@@ -9,7 +9,7 @@ const SECRET_NAMES = [
 
 // Plain (non-secret) Cloud Run settings. Missing ones only switch off their feature.
 const OPTIONAL_SETTINGS = [
-  'BASE_URL', 'OWNER_EMAIL', 'FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID', 'SUBDOMAINS_LIVE', 'LB_IP', 'PAGESPEED_API_KEY',
+  'BASE_URL', 'OWNER_EMAIL', 'BUILDER_ID', 'BRAND_NAME', 'BRAND_COLOR', 'FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID', 'SUBDOMAINS_LIVE', 'LB_IP', 'PAGESPEED_API_KEY',
 ];
 
 function val(name) {
@@ -20,7 +20,12 @@ function val(name) {
 
 const config = {
   businessName: 'Instant Online Success LLC',
-  brand: 'Instant Online Success',
+  // One codebase runs all 5 website builders, each deployed in its own Google
+  // Cloud project. BUILDER_ID keeps each one's Stripe events and members apart
+  // when they share one Stripe account. Builder #1 (success-domain.com) is the default.
+  builderId: /^builder-[1-9]$/.test(process.env.BUILDER_ID || '') ? process.env.BUILDER_ID : 'builder-1',
+  brand: (process.env.BRAND_NAME || '').trim().slice(0, 60) || 'Instant Online Success',
+  brandColor: /^#[0-9a-fA-F]{6}$/.test(process.env.BRAND_COLOR || '') ? process.env.BRAND_COLOR : '',
   // Owner console lock. Only the Google account whose address hashes to this value is the owner.
   // Fixed in code on purpose: changing a setting can't hand the console to someone else.
   ownerEmailSha256: 'bd204da868f925fdc724ad76b0ba3cee681f17e3a7895dad9b2ead78d75d4b54',

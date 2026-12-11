@@ -41,6 +41,12 @@ GitHub in once inside Cloud Shell, so the deploy keeps working after this repo i
 `git clone` from GitHub call `gh_ready` for the same reason.)
 Then the domain: `bash ~/ios-app/deploy/3-of-3-domain.sh #`
 
+5 website builders, one codebase: each builder is deployed in its OWN Google Cloud project, one at a time
+(finish and check #1 before #2). Builder #1 = success-domain.com and sets nothing extra. Builders #2-#5 set
+`BUILDER_ID=builder-N`, `BRAND_NAME`, `BRAND_COLOR`, `SITE_DOMAIN` before `2-of-3-deploy.sh`. Checkouts carry
+`metadata.builder`; each builder's webhook ignores other builders' Stripe events (untagged = builder-1). No page
+uses a bare Stripe payment link (it skips enrollment).
+
 The older step-by-step scripts, in order:
 1. `deploy/1-of-3-setup.sh` - turns on services, stores keys in Secret Manager
 2. `deploy/2-of-3-deploy.sh` - deploys branch `$DEPLOY_BRANCH` (default `ccr-c2860558-hloo52`, the main branch), connects the Stripe webhook, schedules bots

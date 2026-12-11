@@ -33,9 +33,15 @@ function skinCss(skin) {
   return `:root,:root:not(#x){--bg:${k.bg};--fg:${k.fg};--card:${k.card};--line:${k.line};--acc:${k.acc};--accfg:${require('./render').contrast(fg, '#ffffff') >= 4.5 ? '#ffffff' : '#000000'};--mut:${dark ? '#b9bfcb' : '#4a5160'}}`;
 }
 
+// Each builder's own accent color (BRAND_COLOR), used only if it stays readable on white.
+function brandCss() {
+  const c = config.brandColor;
+  if (!c || require('./render').contrast(c, '#ffffff') < 4.5) return '';
+  return `@media not (prefers-color-scheme:dark){:root{--acc:${c}}}`;
+}
 function page(title, body, { user, flash } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} - ${esc(config.brand)}</title><meta name="description" content="${esc(config.description)}"><style>${CSS}${skinCss(user?.skin)}
+<title>${esc(title)} - ${esc(config.brand)}</title><meta name="description" content="${esc(config.description)}"><style>${CSS}${brandCss()}${skinCss(user?.skin)}
 footer.site{border-top:1px solid var(--line);margin-top:30px;padding:16px;font-size:14px;color:var(--mut);text-align:center}footer.site a{margin:0 6px}
 .skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--card);padding:8px}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}</style></head><body>
 <a class="skip" href="#main">Skip to content</a>

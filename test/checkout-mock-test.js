@@ -119,6 +119,7 @@ async function hook(payload, header) {
   const dueToday = billing.amountDueToday(params, byId);
   check('Amount due today = $4.99', dueToday === 499, billing.money(dueToday));
   check('First $100 bill 30 days later', li.filter((p) => p.recurring).reduce((a, p) => a + p.unit_amount * p.quantity, 0) === 10000);
+  check('Checkout is tagged with this builder (builder-1 by default)', params.metadata?.builder === 'builder-1' && params.subscription_data?.metadata?.builder === 'builder-1');
   check('Exact terms on the Stripe pay button', params.custom_text?.submit?.message === TERMS);
   check('Card is collected now (for the 30-day bill)', params.payment_method_collection === 'always');
   check('Prices come from code constants', config.plan.signupCents === 499 && config.plan.monthlyCents === 10000 && config.plan.extraSiteCents === 2500);
@@ -159,6 +160,15 @@ async function hook(payload, header) {
   check('Duplicate webhook is ignored', (await hook(payload, good)) === 200 && (await store.where('members', 'stripeCustomerId', sub.customer)).length === 1);
   const w2 = await fetch(base + '/welcome?session_id=' + csId, { redirect: 'manual' });
   check('After the webhook, /welcome signs the new member in', w2.status === 303 && (w2.headers.get('set-cookie') || '').includes('ios_session='));
+
+  // Shared Stripe account: an event for another builder's subscription is ignored here.
+  const otherSub = { id: 'sub_other', customer: 'cus_other', status: 'trialing', metadata: { flow: 'signup', builder: 'builder-2' }, items: { data: [] } };
+  const savedRetrieve = mock.subscriptions.retrieve;
+  mock.subscriptions.retrieve = async (sid) => (sid === otherSub.id ? otherSub : sub);
+  const otherEvt = JSON.stringify({ id: 'evt_other_1', object: 'event', type: 'customer.subscription.created', created: NOW, data: { object: otherSub } });
+  const otherOk = (await hook(otherEvt, Stripe.webhooks.generateTestHeaderString({ payload: otherEvt, secret: process.env.STRIPE_WEBHOOK_SECRET }))) === 200;
+  check("Another builder's Stripe event is ignored (no member created here)", otherOk && !(await billing.memberByCustomer('cus_other')));
+  mock.subscriptions.retrieve = savedRetrieve;
 
   // Former member can't be routed into a no-trial charge from the public form
   calls.length = 0;

@@ -16,13 +16,18 @@ if [ -d ~/ios-app/.git ]; then git -C ~/ios-app fetch -q origin $B && git -C ~/i
 cd ~/ios-app
 # Shared signing key for the Master Bot Console link. Made once, lives only in Secret Manager.
 gcloud secrets describe BOT_SHARED_KEY >/dev/null 2>&1 || openssl rand -hex 32 | tr -d '\n' | gcloud secrets create BOT_SHARED_KEY --data-file=- --quiet >/dev/null
+# Builders #2-#5 (each in its OWN Google Cloud project) set these before running, e.g.
+#   BUILDER_ID=builder-2 BRAND_NAME="Your Builder Name" BRAND_COLOR="#7a1fa2" SITE_DOMAIN=yourdomain.com bash deploy/2-of-3-deploy.sh
+# Builder #1 (success-domain.com) sets none of them and deploys exactly as before.
+DOM=${SITE_DOMAIN:-success-domain.com}; EXTRA=""
+for N in BUILDER_ID BRAND_NAME BRAND_COLOR; do [ -n "${!N}" ] && EXTRA="$EXTRA@$N=${!N}"; done
 SEC=""; for N in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET GEMINI_API_KEY RESEND_API_KEY GITHUB_TOKEN CRON_SECRET TOKEN_ENCRYPTION_KEY BUSINESS_MAILING_ADDRESS BOT_SHARED_KEY; do SEC="$SEC,$N=$N:latest"; done
 gcloud run deploy $S --source . --region $R --service-account $SA --allow-unauthenticated --set-secrets "${SEC#,}" \
-  --update-env-vars STORE=firestore,DOMAIN=success-domain.com,GOOGLE_CLOUD_PROJECT=$P,OWNER_EMAIL=$OWNER,BUILD_RECORDS_REPO=Randymanrammer/ios-build-records --quiet
+  --update-env-vars "^@^STORE=firestore@DOMAIN=$DOM@GOOGLE_CLOUD_PROJECT=$P@OWNER_EMAIL=$OWNER@BUILD_RECORDS_REPO=Randymanrammer/ios-build-records$EXTRA" --quiet
 URL=$(gcloud run services describe $S --region $R --format='value(status.url)')
 CUR=$(gcloud run services describe $S --region $R --format=json | python3 -c 'import sys,json;e=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env",[]);print(next((x.get("value","") for x in e if x["name"]=="BASE_URL"),""))')
-[[ $CUR == https://success-domain.com ]] || gcloud run services update $S --region $R --update-env-vars BASE_URL=$URL --quiet
-[[ $CUR == https://success-domain.com ]] && URL=$CUR
+[[ $CUR == https://$DOM ]] || gcloud run services update $S --region $R --update-env-vars BASE_URL=$URL --quiet
+[[ $CUR == https://$DOM ]] && URL=$CUR
 SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY)
 WH=$(gcloud secrets versions access latest --secret=STRIPE_WEBHOOK_SECRET)
 # Connect the Stripe webhook in whichever mode the saved key is (test or live). Test and live each need their own
@@ -32,7 +37,7 @@ if [[ $SK == sk_test_* || $SK == rk_test_* || $SK == sk_live_* || $SK == rk_live
   if [ "$HAS" = True ] && [ "$WH" != not-set ]; then echo "Stripe webhook already connected"
   elif [ "$HAS" = True ]; then echo "Stripe webhook exists but its signing secret isn't saved: in Stripe, open Developers > Webhooks > this site's endpoint > Reveal signing secret, then run: read -rsp 'whsec: ' V; printf %s \"\$V\" | gcloud secrets versions add STRIPE_WEBHOOK_SECRET --data-file=-; V="
   else
-    W=$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" -d url="$URL/webhooks/stripe" -d description="Instant Online Success" \
+    W=$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" -d url="$URL/webhooks/stripe" -d description="${BRAND_NAME:-Instant Online Success} (${BUILDER_ID:-builder-1})" \
       -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.created" -d "enabled_events[]=customer.subscription.updated" \
       -d "enabled_events[]=customer.subscription.deleted" -d "enabled_events[]=invoice.paid" -d "enabled_events[]=invoice.payment_failed" \
       | python3 -c 'import sys,json;print(json.load(sys.stdin).get("secret",""))')
