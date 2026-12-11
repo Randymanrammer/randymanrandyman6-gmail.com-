@@ -1,7 +1,7 @@
 # INSTANT ONLINE SUCCESS - put all 5 Website Builders together in one new folder
 # Builder #1 already has its project (studio-3817082963-bb722, success-domain.com); this makes #2-#5.
 # Folder: Google Cloud folders need an organization (Google Workspace / Cloud Identity). If the account
-# has one, all 5 projects go into the folder "Instant Online Success Website Builders". If not (plain
+# has one, all 5 projects go into the folder "Instant Online Success LLC". If not (plain
 # Gmail), all 5 get the label ios-website-builders=yes instead, so one command lists them together.
 # Run in Google Cloud Shell, signed in as Randy. Safe to run again: it finds projects it
 # already made (label ios-builder=N) and never overwrites, deletes or shuts off anything.
@@ -14,7 +14,7 @@ SHARED="STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY RESEND_API_KEY BUSINESS_MAILING
 BA=$(gcloud billing projects describe $SRC --format='value(billingAccountName)' 2>/dev/null)
 [ -z "$BA" ] && BA=$(gcloud billing accounts list --filter=open=true --format='value(name)' --limit=1 2>/dev/null)
 [ -z "$BA" ] && { echo "STOP: no open billing account found. Open console.cloud.google.com/billing and check it."; exit 1; }
-FNAME="Instant Online Success Website Builders"; PARENT=""; FOLDER=""
+FNAME="Instant Online Success LLC"; PARENT=""; FOLDER=""
 ORG=$(gcloud organizations list --format='value(ID)' --limit=1 2>/dev/null)
 if [ -n "$ORG" ]; then
   FOLDER=$(gcloud resource-manager folders list --organization=$ORG --filter="displayName=\"$FNAME\"" --format='value(name)' --limit=1 2>/dev/null)
