@@ -50,7 +50,9 @@ const config = {
 config.disclosure =
   '$4.99 to start, then $100 per month starting 30 days after sign-up, for up to 3 websites, plus $25 per month for each extra website. Cancel anytime.';
 
-// Public business details, payment link and policy links (set by Randy, 2026-12-02).
+// Public business details and policy links (set by Randy, 2026-12-02).
+// NOT USED on the site: a bare payment link skips enrollment (Randy, 2026-12-11).
+// Kept only as a record; turn this link off in the Stripe dashboard.
 config.paymentLink = 'https://buy.stripe.com/fZu9AU6Jd1wS3tJgOseEo01';
 config.buyNote = "$4.99 to start, then $100 per month after 30 days. Cancel anytime. After you pay, we'll email you to get your website started.";
 config.businessAddress = '4378 Wyoming Avenue, Las Vegas, NV';

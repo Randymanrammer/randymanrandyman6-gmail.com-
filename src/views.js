@@ -52,8 +52,11 @@ function featureList() {
 ${nc.length || soon.length ? `<h3>Coming soon</h3><ul class="mut">${nc.map((f) => `<li>${esc(f.label)} - Coming soon (being connected)</li>`).join('')}${soon.map((f) => `<li>${esc(f.label)} - Coming soon</li>`).join('')}</ul>` : ''}`;
 }
 
-const buyButton = () => `<p><a class="btn" href="${config.paymentLink}" target="_blank" rel="noopener">Get started for $4.99</a></p>
-<p class="mut">${esc(config.buyNote)}</p>`;
+// Every "Get started" button goes to the sign-up form, which saves the
+// enrollment (email, 18+, price consent) BEFORE Stripe. A bare Stripe payment
+// link would skip enrollment, so none is used (Randy, 2026-12-11).
+const buyButton = () => `<p><a class="btn" href="#pricing">Get started for $4.99</a></p>
+<p class="mut">${esc(config.disclosure)}</p>`;
 
 function home({ stripeConnected, user, ref }) {
   return page('Websites for your business', `
@@ -65,7 +68,7 @@ ${buyButton()}
   <p class="price"><b>${esc(config.disclosure)}</b></p>
   ${buyButton()}
   ${stripeConnected ? `
-  <h3>Or sign up with your email</h3>
+  <h3>Sign up</h3>
   <form method="post" action="/checkout" id="go">
     <label for="email">Email (this is how you sign in)</label>
     <input id="email" name="email" type="email" autocomplete="email" required>${ref ? `<input type="hidden" name="ref" value="${esc(ref)}"><p class="mut small">A member referred you.</p>` : ''}
