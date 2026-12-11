@@ -51,6 +51,7 @@ The older step-by-step scripts, in order:
 1. `deploy/1-of-3-setup.sh` - turns on services, stores keys in Secret Manager
 2. `deploy/2-of-3-deploy.sh` - deploys branch `$DEPLOY_BRANCH` (default `ccr-c2860558-hloo52`, the main branch), connects the Stripe webhook, schedules bots
 3. `deploy/3-of-3-domain.sh` - success-domain.com + wildcard subdomains, HTTPS, backups, budget alerts (load balancer: about $18-25/month)
+Builders #2-#5 projects: `deploy/make-builder-projects.sh` (Cloud Shell; makes 4 projects labeled `ios-builder=N`, links billing, copies shared Stripe/email keys without printing them; never overwrites).
 Others: `deploy/owner-lock-all.sh`, `deploy/owner-signin-link.sh`, `deploy/rotate-bot-key.sh`.
 Stripe keys: Randy approved live mode on 2026-11-30. The setup scripts accept test (`sk_test_`/`pk_test_`) or live
 (`sk_live_`/`pk_live_`) keys; `2-of-3-deploy.sh` connects the webhook for whichever mode is saved (one per mode, no duplicates).
