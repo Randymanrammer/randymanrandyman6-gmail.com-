@@ -74,11 +74,16 @@ app.post('/checkout', wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   // Every member signs in with their email, so it is required up front.
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).send(page('Check email', `<p>${email ? 'That email looks wrong.' : 'Please enter your email. It is how you sign in.'}</p><p><a href="/">Back</a></p>`));
+  // Enrollment: date of birth (18 or older, checked here, not only in the browser) and phone.
+  const dob = require('./enroll').checkDob(req.body.dob);
+  if (!dob.ok) return res.status(400).send(page(dob.error === 'Members must be 18 or older.' ? '18 or older' : 'Check date of birth', `<p>${esc(dob.error)}</p><p><a href="/#enroll">Back</a></p>`));
+  const phone = require('./enroll').checkPhone(req.body.phone);
+  if (!phone.ok) return res.status(400).send(page('Check phone', `<p>${esc(phone.error)}</p><p><a href="/#enroll">Back</a></p>`));
   const existing = await billing.memberByEmail(email);
   // The public form only ever starts a NEW signup ($4.99 today, 30-day start).
   // Former members rejoin from their dashboard, where the rejoin price is shown.
   if (existing) return res.send(page('Already a member', `<p>That email already has a membership${existing.status === 'ended' ? ' that ended. <a href="/login">Sign in</a> to rejoin from your dashboard.' : '. <a href="/login">Sign in</a>.'}</p>`));
-  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true });
+  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true, dob: dob.dob, phone: phone.phone });
   res.redirect(303, session.url);
 }));
 
