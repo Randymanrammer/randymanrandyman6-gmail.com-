@@ -1,4 +1,5 @@
-// Enrollment checks for the public signup form (date of birth + phone).
+// Enrollment checks for the public signup form (business name, password,
+// date of birth, phone).
 // The browser turns Join on only when these pass, and the server checks
 // them again before any Stripe Checkout is created.
 
@@ -34,4 +35,37 @@ function checkPhone(phone) {
   return { ok: true, phone: (raw.startsWith('+') ? '+' : '') + digits };
 }
 
-module.exports = { ageOn, checkDob, checkPhone };
+// Returns { ok, businessName, error }. 2-80 characters after trimming.
+function checkBusinessName(name) {
+  const v = String(name || '').replace(/\s+/g, ' ').trim();
+  if (!v) return { ok: false, error: 'Please enter your business name.' };
+  if (v.length < 2 || v.length > 80) return { ok: false, error: 'Business name must be 2 to 80 characters.' };
+  return { ok: true, businessName: v };
+}
+
+// Returns { ok, error }. 8-128 characters. The password itself is never
+// stored, logged or sent to Stripe - only its scrypt hash is kept.
+function checkPassword(pw) {
+  const v = String(pw || '');
+  if (!v) return { ok: false, error: 'Please choose a password.' };
+  if (v.length < 8) return { ok: false, error: 'Password must be at least 8 characters.' };
+  if (v.length > 128) return { ok: false, error: 'Password must be 128 characters or fewer.' };
+  return { ok: true };
+}
+
+const crypto = require('crypto');
+// scrypt$<salt>$<hash>, both base64url.
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const h = crypto.scryptSync(String(pw), salt, 32);
+  return `scrypt$${salt.toString('base64url')}$${h.toString('base64url')}`;
+}
+function verifyPassword(pw, stored) {
+  const [kind, salt, hash] = String(stored || '').split('$');
+  if (kind !== 'scrypt' || !salt || !hash) return false;
+  const want = Buffer.from(hash, 'base64url');
+  const got = crypto.scryptSync(String(pw || ''), Buffer.from(salt, 'base64url'), want.length);
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+
+module.exports = { ageOn, checkDob, checkPhone, checkBusinessName, checkPassword, hashPassword, verifyPassword };

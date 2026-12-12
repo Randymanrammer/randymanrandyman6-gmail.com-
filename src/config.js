@@ -57,7 +57,7 @@ config.buyNote = "$4.99 to start, then $100 per month after 30 days. Cancel anyt
 Object.defineProperty(config, 'businessAddress', { enumerable: true, get: () => val('BUSINESS_MAILING_ADDRESS') });
 config.businessPhone = '702-526-1042';
 config.contactEmail = 'randymanrandyman6@gmail.com';
-config.description = 'Instant Online Success builds and hosts websites for small businesses: build up to 3 sites with a chat builder and live preview, publish them, and manage them online.';
+config.description = 'Your business website, built for you. Instant Online Success builds websites for small businesses: up to 3 sites with a chat builder and live preview, then publish and manage them online.';
 config.links = {
   terms: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/terms',
   privacy: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/privacy',

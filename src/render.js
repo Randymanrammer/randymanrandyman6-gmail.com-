@@ -1,6 +1,6 @@
 // Renders a member site page from its doc.
 // Items 25 (mobile-first), 36 (light/dark), 37 (accessible), 38 (fast),
-// 45-50 (hosting bits), 53 (AI images labeled), 54 (7 meta tags), 83 (ad disclosure).
+// 45-50 (publishing bits), 53 (AI images labeled), 54 (7 meta tags), 83 (ad disclosure).
 const config = require('./config');
 const { esc } = require('./email');
 const { hasContent } = require('./doc');
@@ -176,7 +176,7 @@ function renderPage(site, doc, page, opts) {
   const robots = opts.preview || edit ? 'noindex,nofollow' : (m.robots || 'index,follow');
   const hasForm = doc.pages.some((p) => p.sections.some((s) => s.type === 'form'));
   const mode = doc.theme.mode;
-  const T = lang === 'es' ? { skip: 'Saltar al contenido', priv: 'Privacidad', host: 'Alojado por', sw: 'English' } : { skip: 'Skip to content', priv: 'Privacy', host: 'Hosted by', sw: 'Español' };
+  const T = lang === 'es' ? { skip: 'Saltar al contenido', priv: 'Privacidad', built: 'Creado con', sw: 'English' } : { skip: 'Skip to content', priv: 'Privacy', built: 'Built with', sw: 'Español' };
   const body = pg.sections.map((s, i) => section(s, { edit, base: langBase, pi }, i)).join('');
   return `<!doctype html><html lang="${lang}"${mode !== 'auto' ? ` data-mode="${mode}"` : ''}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -196,7 +196,7 @@ ${CSS}${edit ? EDIT_CSS : ''}</style></head><body>
 <nav class="menu" aria-label="Main">${pages.filter((p) => p.nav).map((p) => `<a href="${esc(langBase + p.slug)}"${p.id === pg.id ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</nav>
 <button class="tog" id="tog" type="button" aria-pressed="false">Dark mode</button></header>
 <main id="main">${body}</main>
-<footer class="foot"><p>&copy; ${new Date().getUTCFullYear()} ${esc(name)}${hasForm ? ` · <a href="${esc(base)}privacy">${T.priv}</a>` : ''}${doc.translations?.es ? ` · <a href="${esc(lang === 'es' ? base + pg.slug : base + 'es/' + pg.slug)}" hreflang="${lang === 'es' ? 'en' : 'es'}">${T.sw}</a>` : ''}</p><p class="small">${T.host} ${esc(config.brand)}</p></footer>
+<footer class="foot"><p>&copy; ${new Date().getUTCFullYear()} ${esc(name)}${hasForm ? ` · <a href="${esc(base)}privacy">${T.priv}</a>` : ''}${doc.translations?.es ? ` · <a href="${esc(lang === 'es' ? base + pg.slug : base + 'es/' + pg.slug)}" hreflang="${lang === 'es' ? 'en' : 'es'}">${T.sw}</a>` : ''}</p><p class="small">${T.built} ${esc(config.brand)}</p></footer>
 ${opts.assistant && !edit ? `<button class="btn ai-btn" id="aib" type="button" aria-controls="aix">Ask our AI assistant</button><div class="card ai-box" id="aix" hidden role="dialog" aria-label="AI assistant"><p class="small mut">This is an AI assistant. It answers only from this website and can make mistakes.</p><div class="log" aria-live="polite"></div><form action="${esc(base)}assistant"><label for="aiq">Your question</label><input id="aiq" name="q" maxlength="500"><button class="btn">Ask</button></form></div><script>${ASSIST_JS}</script>` : ''}
 <script>${TOGGLE_JS}</script>${edit ? `<script>${EDIT_JS}</script>` : ''}
 </body></html>`.replace(/__TS__/g, String(Date.now()));
@@ -216,7 +216,7 @@ function privacyPage(site, doc, opts) {
   const html = renderPage(site, { ...doc, pages: [...doc.pages, page], translations: undefined }, page, { ...opts, lang: 'en' });
   return html.replace(/<main id="main">[\s\S]*<\/main>/, `<main id="main"><section class="sec"><h1>Privacy</h1>
 <p>When you send a form on this site, ${esc(d.businessName || 'we')} receives your name, email, phone and message so we can answer you. We don't sell it. This site sets no tracking cookies; it counts page visits without identifying you.</p>
-<p>To see or delete what you sent us, contact ${contact}.</p><p class="small mut">This site is hosted by ${esc(config.brand)} (${esc(config.businessName)}).</p></section></main>`);
+<p>To see or delete what you sent us, contact ${contact}.</p><p class="small mut">This site was built with ${esc(config.brand)} (${esc(config.businessName)}).</p></section></main>`);
 }
 
 module.exports = { renderPage, notFoundPage, privacyPage, contrast, themeColors, palette };

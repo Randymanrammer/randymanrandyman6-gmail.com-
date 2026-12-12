@@ -43,7 +43,7 @@ function parseCookies(req) {
 }
 
 const SESSION_DAYS = 30;
-// method: 'google' (verified Google sign-in), 'link' (emailed link) or 'checkout'.
+// method: 'google' (verified Google sign-in), 'link' (emailed link), 'password' or 'checkout'.
 // Owner rights need BOTH the owner email AND a verified Google sign-in.
 function startSession(res, email, method = 'link') {
   const token = sign({ email: email.toLowerCase(), m: method, exp: Date.now() + SESSION_DAYS * 864e5 }, 'session');

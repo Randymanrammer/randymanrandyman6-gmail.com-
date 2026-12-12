@@ -64,7 +64,7 @@ async function deleteMember(approval, ownerEmail) {
   for (const l of await store.where('leads', 'memberId', m.id)) await store.update('leads', l.id, { name: '', email: '', phone: '', message: '(deleted)', deleted: true });
   for (const a of await store.where('assets', 'memberId', m.id)) await store.update('assets', a.id, { data: '', deleted: true });
   await sendEmail({ to: m.email, kind: 'account_deleted', subject: 'Your account was deleted', html: '<p>Your account, sites and messages were deleted as you asked.</p>' });
-  await store.update('members', m.id, { email: `deleted-${m.id}@deleted.invalid`, status: 'ended', deletedAt: new Date().toISOString(), githubTokenBox: null, refCode: null });
+  await store.update('members', m.id, { email: `deleted-${m.id}@deleted.invalid`, status: 'ended', deletedAt: new Date().toISOString(), githubTokenBox: null, passwordHash: null, refCode: null });
   await oracle(ownerEmail, 'account.deleted', { member: m.id, approval: approval.id });
 }
 
@@ -181,7 +181,7 @@ ${s.archived ? '' : `<form method="post" action="/owner/sites/${esc(s.id)}/pause
     res.send(page('Tax bot', `<h1>Tax bot - ${new Date().getUTCFullYear()}</h1><p class="mut">Tracks income and expenses and shows what to set aside. It never files anything. Check with a tax professional.</p>
 <div class="card"><table><tr><td>Money in (${esc(t.source)})</td><td>${money(t.gross)}</td></tr><tr><td>Refunds</td><td>-${money(t.refunds)}</td></tr><tr><td>Stripe fees</td><td>-${money(t.fees)}</td></tr><tr><td>Your expenses</td><td>-${money(t.expenses)}</td></tr><tr><th>Profit so far</th><th>${money(t.profit)}</th></tr>
 <tr><th>Set aside for taxes (${t.pct}%)</th><th class="warn">${money(t.setAside)}</th></tr></table><p class="mut small">The ${t.pct}% rate is a planning estimate (change it with TAX_SET_ASIDE_PCT).</p></div>
-<div class="card"><h2 style="margin-top:0">Add an expense</h2><form method="post" action="/owner/expenses"><label>Date<input type="date" name="date" required></label><label>Amount ($)<input name="amount" inputmode="decimal" required pattern="\\d+(\\.\\d{1,2})?"></label><label>Category<input name="category" maxlength="60" placeholder="Hosting, software, ads..."></label><label>Note<input name="note" maxlength="200"></label><button>Add</button></form>
+<div class="card"><h2 style="margin-top:0">Add an expense</h2><form method="post" action="/owner/expenses"><label>Date<input type="date" name="date" required></label><label>Amount ($)<input name="amount" inputmode="decimal" required pattern="\\d+(\\.\\d{1,2})?"></label><label>Category<input name="category" maxlength="60" placeholder="Cloud, software, ads..."></label><label>Note<input name="note" maxlength="200"></label><button>Add</button></form>
 ${t.exp.length ? `<table>${t.exp.sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => `<tr><td>${esc(e.date)}</td><td>${esc(e.category)}</td><td>${money(e.amountCents)}</td><td class="mut">${esc(e.note)}</td></tr>`).join('')}</table>` : ''}</div><p><a href="/owner">Back</a></p>`, { user: req.user }));
   }));
   app.post('/owner/expenses', O, wrap(async (req, res) => {
@@ -239,10 +239,18 @@ ${n.map((x) => `<div class="card"><b>${esc(x.title)}</b> <span class="mut small"
     const ok = days.reduce((a, d) => a + (d.platformOk || 0), 0);
     const up = (b) => { const r = runs.filter((x) => x.bot === b && x.finishedAt).sort((x, y) => (x.startedAt < y.startedAt ? 1 : -1))[0]; return r ? { ok: r.ok, at: r.startedAt } : null; };
     const sitesUp = (await store.all('uptime'));
-    const rows = [['Website builder & dashboard', { ok: true, at: new Date().toISOString() }], ['Member sites', sitesUp.length ? { ok: sitesUp.every((s) => s.up), at: sitesUp.map((s) => s.lastCheck).sort().pop() } : null], ['Uptime monitor', up('uptime')], ['Daily backups', up('backup')], ['Payments', billing.connected() ? { ok: true, at: new Date().toISOString() } : null]];
-    res.setHeader('Cache-Control', 'public, max-age=60');
-    res.send(page('Status', `<h1>Platform status</h1><div class="card">${rows.some(([, v]) => v && !v.ok) ? '<p style="font-size:22px"><b class="bad">● Some systems have problems</b></p>' : '<p style="font-size:22px"><b class="ok">● All reporting systems operational</b></p>'}${checks ? `<p>Uptime last 7 days: <b>${((ok / checks) * 100).toFixed(2)}%</b> (${checks} checks)</p>` : '<p class="mut">Uptime history starts after the first checks.</p>'}</div>
-<div class="card"><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v ? (v.ok ? '<span class="ok">Operational</span>' : '<span class="bad">Problem</span>') : '<span class="mut">Not reporting yet</span>'}</td><td class="mut small">${v?.at ? esc(v.at.slice(0, 16).replace('T', ' ')) + ' UTC' : ''}</td></tr>`).join('')}</table></div>`, { user: req.user }));
+    const rows = [['Website builder & dashboard', { ok: true, at: new Date().toISOString() }], ['Member sites', sitesUp.length ? { ok: sitesUp.every((s) => s.up), at: sitesUp.map((s) => s.lastCheck).sort().pop() } : null], ['Uptime monitor', up('uptime')], ['Daily backups', up('backup')]];
+    // Gemini, Payments (Stripe), Email: "Connected" ONLY if a real live call passes right now.
+    const live = await require('../status').current();
+    const liveRows = live.services.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td>${x.connected
+      ? `<b class="ok">Connected</b>${x.note ? ` <span class="mut">(${esc(x.note)})</span>` : ''}`
+      : `<b class="bad">Not connected</b><br><span class="mut small">${esc(x.reason)}</span>`}</td></tr>`).join('');
+    const problem = rows.some(([, v]) => v && !v.ok), notConn = live.services.some((x) => !x.connected);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(page('Status', `<h1>Platform status</h1><div class="card">${problem ? '<p style="font-size:22px"><b class="bad">● Some systems have problems</b></p>' : notConn ? '<p style="font-size:22px"><b class="warn">● Some services are not connected</b></p>' : '<p style="font-size:22px"><b class="ok">● All reporting systems operational</b></p>'}${checks ? `<p>Uptime last 7 days: <b>${((ok / checks) * 100).toFixed(2)}%</b> (${checks} checks)</p>` : '<p class="mut">Uptime history starts after the first checks.</p>'}</div>
+<div class="card"><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v ? (v.ok ? '<span class="ok">Operational</span>' : '<span class="bad">Problem</span>') : '<span class="mut">Not reporting yet</span>'}</td><td class="mut small">${v?.at ? esc(v.at.slice(0, 16).replace('T', ' ')) + ' UTC' : ''}</td></tr>`).join('')}</table></div>
+<div class="card"><h2 style="margin-top:0">Connections</h2><table><thead><tr><th scope="col">Service</th><th scope="col">Right now</th></tr></thead><tbody>${liveRows}</tbody></table>
+<p class="mut small">"Connected" means a real call to that service worked just now. Checked ${esc(live.checkedAt.replace('T', ' ').slice(0, 19))} UTC (rechecked at most every 30 seconds). No key values are ever shown.</p></div>`, { user: req.user }));
   }));
 }
 

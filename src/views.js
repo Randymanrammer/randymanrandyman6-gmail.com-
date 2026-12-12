@@ -53,13 +53,13 @@ ${nc.length || soon.length ? `<h3>Coming soon</h3><ul class="mut">${nc.map((f) =
 }
 
 // Every "Get started" goes to the enrollment form below - never straight to a
-// payment page - so nobody pays without email, date of birth, phone, 18+ and "I agree".
+// payment page - so nobody pays without email, business name, password, date of birth, phone, 18+ and "I agree".
 const buyButton = () => `<p><a class="btn" href="#enroll">Get started for $4.99</a></p>
 <p class="mut">${esc(config.buyNote)}</p>`;
 
 function home({ stripeConnected, user, ref }) {
   return page('Websites for your business', `
-<h1>Your business online, built and hosted for you.</h1>
+<h1>Your business website, built for you.</h1>
 <p class="mut">${esc(config.businessName)}</p>
 ${buyButton()}
 <div class="card" id="pricing">
@@ -71,19 +71,23 @@ ${buyButton()}
   <form method="post" action="/checkout" id="go">
     <label for="email">Email (this is how you sign in)</label>
     <input id="email" name="email" type="email" autocomplete="email" required>
+    <label for="businessName">Business name</label>
+    <input id="businessName" name="businessName" autocomplete="organization" minlength="2" maxlength="80" required>
+    <label for="password">Password (8 or more characters)</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
     <label for="dob">Date of birth</label>
     <input id="dob" name="dob" type="date" autocomplete="bday" max="${(() => { const t = new Date(); t.setUTCFullYear(t.getUTCFullYear() - 18); return t.toISOString().slice(0, 10); })()}" required>
-    <label for="phone">Phone</label>
+    <label for="phone">Phone (10 to 15 digits)</label>
     <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="25" required>${ref ? `<input type="hidden" name="ref" value="${esc(ref)}"><p class="mut small">A member referred you.</p>` : ''}
     <label class="check"><input type="checkbox" name="adult" value="yes" id="adult" required> <span>I am 18 or older.</span></label>
     <label class="check"><input type="checkbox" name="agree" value="yes" id="agree" required> <span>I agree: ${esc(config.disclosure)} See the <a href="${config.links.terms}">Terms</a>, <a href="${config.links.refund}">Refund and cancellation policy</a> and <a href="${config.links.privacy}">Privacy policy</a>.</span></label>
-    <p><button id="start" type="submit" disabled>Join for $4.99 today</button></p>
-    <p class="mut small" id="need">Join turns on after you fill in every field and check both boxes.</p>
+    <p><button id="start" type="submit" disabled>Continue to payment</button></p>
+    <p class="mut small" id="need" aria-live="polite">Still needed: email, business name, password, date of birth (18 or older), phone, 18+ box, "I agree" box.</p>
   </form>
   <script>(()=>{const $=(i)=>document.getElementById(i),b=$('start'),n=$('need');
 const age=(v)=>{const m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(v);if(!m)return -1;const t=new Date(),y=+m[1],mo=+m[2],d=+m[3];let a=t.getFullYear()-y;if(t.getMonth()+1<mo||(t.getMonth()+1===mo&&t.getDate()<d))a--;return a};
-const u=()=>{const miss=[];if(!$('email').checkValidity()||!$('email').value)miss.push('email');const a=age($('dob').value);if(a<18||a>120)miss.push(a>=0&&a<18?'18 or older (date of birth)':'date of birth');const p=$('phone').value.replace(/\\D/g,'');if(p.length<10||p.length>15)miss.push('phone');if(!$('adult').checked)miss.push('18+ box');if(!$('agree').checked)miss.push('"I agree" box');b.disabled=miss.length>0;n.textContent=miss.length?'Still needed: '+miss.join(', ')+'.':'Ready. You pay $4.99 today on the next page.'};
-['email','dob','phone','adult','agree'].forEach((i)=>{$(i).addEventListener('input',u);$(i).addEventListener('change',u)});u()})()</script>`
+const u=()=>{const miss=[];if(!$('email').checkValidity()||!$('email').value)miss.push('email');const bn=$('businessName').value.trim();if(bn.length<2||bn.length>80)miss.push('business name');const pw=$('password').value;if(pw.length<8||pw.length>128)miss.push('password (8 or more characters)');const a=age($('dob').value);if(a<18||a>120)miss.push(a>=0&&a<18?'18 or older (date of birth)':'date of birth');const p=$('phone').value.replace(/\\D/g,'');if(p.length<10||p.length>15)miss.push('phone');if(!$('adult').checked)miss.push('18+ box');if(!$('agree').checked)miss.push('"I agree" box');b.disabled=miss.length>0;n.textContent=miss.length?'Still needed: '+miss.join(', ')+'.':'Ready. You pay $4.99 today on the next page.'};
+['email','businessName','password','dob','phone','adult','agree'].forEach((i)=>{$(i).addEventListener('input',u);$(i).addEventListener('change',u)});u()})()</script>`
     : '<p class="mut">Enrollment and payments: <span class="warn">Not connected</span> (Coming soon). Nothing can be charged until payments are connected.</p>'}
 </div>
 <div class="card">${featureList()}</div>`, { user });

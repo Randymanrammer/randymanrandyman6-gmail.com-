@@ -54,6 +54,8 @@ const mock = {
 billing._setClientForTests(mock);
 
 let base;
+// Business name + password: required enrollment fields, added to every signup form below.
+const E = { businessName: 'Acme Bakery', password: 'correct-horse-9' };
 async function post(path, form) {
   const r = await fetch(base + path, { method: 'POST', redirect: 'manual', body: new URLSearchParams(form).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } });
   return { status: r.status, location: r.headers.get('location'), text: await r.text() };
@@ -80,43 +82,51 @@ async function hook(payload, header) {
   check('Signup email is required (members sign in with it)', /\brequired\b/.test(emailBox), emailBox);
 
   // Server refuses without 18+ or without an email
-  for (const form of [{ email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes' }, { email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'no' }]) {
+  for (const form of [{ ...E, email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes' }, { ...E, email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'no' }]) {
     const r = await post('/checkout', form);
     check(`Server refuses checkout without "18 or older" (${JSON.stringify(form.adult)})`, r.status === 400);
   }
   for (const email of ['', '   ', 'not-an-email']) {
-    const r = await post('/checkout', { email, dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' });
+    const r = await post('/checkout', { ...E, email, dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' });
     check(`Server refuses checkout without a valid email (${JSON.stringify(email)})`, r.status === 400);
   }
 
   // Server refuses without agree
-  for (const form of [{ email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', adult: 'yes' }, { email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', adult: 'yes', agree: 'no' }, { email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', adult: 'yes', agree: '' }]) {
+  for (const form of [{ ...E, email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', adult: 'yes' }, { ...E, email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', adult: 'yes', agree: 'no' }, { ...E, email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', adult: 'yes', agree: '' }]) {
     const r = await post('/checkout', form);
     check(`Server refuses checkout without "I agree" (${JSON.stringify(form.agree)})`, r.status === 400);
   }
   // Enrollment: date of birth (18+) and phone are required, on the server too
   const under18 = new Date(); under18.setUTCFullYear(under18.getUTCFullYear() - 17);
   for (const [why, form] of [
-    ['no date of birth', { email: 'a@example.com', phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
-    ['not a real date', { email: 'a@example.com', dob: '1990-02-31', phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
-    ['under 18 even with the box checked', { email: 'a@example.com', dob: under18.toISOString().slice(0, 10), phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
-    ['no phone', { email: 'a@example.com', dob: '1990-05-01', agree: 'yes', adult: 'yes' }],
-    ['too-short phone', { email: 'a@example.com', dob: '1990-05-01', phone: '555-01', agree: 'yes', adult: 'yes' }],
+    ['no date of birth', { ...E, email: 'a@example.com', phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
+    ['not a real date', { ...E, email: 'a@example.com', dob: '1990-02-31', phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
+    ['under 18 even with the box checked', { ...E, email: 'a@example.com', dob: under18.toISOString().slice(0, 10), phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
+    ['no phone', { ...E, email: 'a@example.com', dob: '1990-05-01', agree: 'yes', adult: 'yes' }],
+    ['too-short phone', { ...E, email: 'a@example.com', dob: '1990-05-01', phone: '555-01', agree: 'yes', adult: 'yes' }],
+    ['too-long phone (16 digits)', { ...E, email: 'a@example.com', dob: '1990-05-01', phone: '1234567890123456', agree: 'yes', adult: 'yes' }],
+    ['no business name', { ...E, businessName: '', email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
+    ['no password', { ...E, password: '', email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
+    ['password under 8 characters', { ...E, password: 'short7!', email: 'a@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' }],
   ]) {
     const r = await post('/checkout', form);
     check(`Server refuses checkout: ${why}`, r.status === 400);
   }
-  for (const id of ['dob', 'phone']) {
+  for (const id of ['email', 'businessName', 'password', 'dob', 'phone']) {
     const f = (home.match(new RegExp(`<input id="${id}"[^>]*>`)) || [''])[0];
     check(`Enrollment field "${id}" is on the form and required`, /\brequired\b/.test(f), f);
   }
   const join = (home.match(/<button id="start"[^>]*>/) || [''])[0];
-  check('Join button starts OFF (disabled)', /\bdisabled\b/.test(join), join);
+  check('"Continue to payment" button starts OFF (disabled)', /\bdisabled\b/.test(join) && /<button id="start"[^>]*>Continue to payment</.test(home), join);
+  check('Date of birth uses a date picker', /<input id="dob"[^>]*type="date"/.test(home));
+  const need = (home.match(/<p[^>]*id="need"[^>]*>([^<]*)</) || ['', ''])[1];
+  check('Line under the button lists what is still needed', /Still needed:/.test(need) && ['email', 'business name', 'password', 'date of birth', 'phone', '18+ box', '"I agree" box'].every((w) => need.includes(w)), need);
+  check('No Stripe session or enrollment record from refused forms', !calls.some((c) => c[0] === 'checkout.sessions.create') && (await store.all('enrollments')).length === 0);
   check('No link on the home page goes straight to a Stripe payment page', !/href="https:\/\/(buy|checkout)\.stripe\.com/.test(home));
   check('No Stripe session created without "I agree", 18+ or email', !calls.some((c) => c[0] === 'checkout.sessions.create'));
 
   // With agree -> exact Checkout params
-  const r = await post('/checkout', { email: 'new-buyer@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' });
+  const r = await post('/checkout', { ...E, email: 'new-buyer@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' });
   check('With "I agree" -> redirect to Stripe Checkout', r.status === 303 && /^https:\/\/checkout\.stripe\.com\//.test(r.location || ''), String(r.status));
   const params = calls.find((c) => c[0] === 'checkout.sessions.create')[1];
   const li = params.line_items.map((l) => ({ ...priceDb[l.price], quantity: l.quantity }));
@@ -124,6 +134,11 @@ async function hook(payload, header) {
   check('mode = subscription', params.mode === 'subscription');
   check('Stripe gets the member email (their sign-in)', params.customer_email === 'new-buyer@example.com');
   check('Date of birth + phone saved on the Stripe subscription', params.subscription_data?.metadata?.dob === '1990-05-01' && params.subscription_data?.metadata?.phone === '7025550100');
+  const enrId = params.metadata?.enrollmentId;
+  const enr = enrId ? await store.get('enrollments', enrId) : null;
+  check('Enrollment record saved BEFORE payment, tied to Checkout by ID', enr && enr.status === 'pending_payment' && params.subscription_data?.metadata?.enrollmentId === enrId && params.client_reference_id === enrId);
+  check('Enrollment record has business name, DOB, phone, 18+, agree', enr && enr.businessName === 'Acme Bakery' && enr.dateOfBirth === '1990-05-01' && enr.phone === '7025550100' && enr.confirmed18 && enr.agreedToPrice);
+  check('Password stored only as a hash (never plain, never sent to Stripe)', enr && /^scrypt\$/.test(enr.passwordHash) && !JSON.stringify(enr).includes('correct-horse-9') && !JSON.stringify(params).includes('correct-horse-9'));
   check('18+ confirmation recorded on the Stripe subscription', params.subscription_data?.metadata?.age18 === 'yes' && params.metadata?.age18 === 'yes');
   check('Line items: $100.00/month x1 + $4.99 one-time x1 only', li.length === 2
     && li.some((p) => p.unit_amount === 10000 && p.recurring?.interval === 'month' && p.quantity === 1)
@@ -147,6 +162,9 @@ async function hook(payload, header) {
   billing._setClientForTests(mock);
   await billing.prices();
 
+  // The webhook sees the same subscription metadata Checkout was given.
+  sub.metadata = { ...params.subscription_data.metadata };
+
   // /welcome before the webhook: no member created
   const csId = Object.keys(csDb)[0];
   Object.assign(csDb[csId], { status: 'complete', subscription: sub.id, customer: sub.customer });
@@ -167,6 +185,12 @@ async function hook(payload, header) {
   const m = await billing.memberByCustomer(sub.customer);
   check('Good webhook turns membership on', m && m.status === 'active' && m.subscriptionStatus === 'trialing' && m.subscriptionId === sub.id);
   check('Member record shows the 18+ confirmation', !!m?.confirmed18At);
+  check('Webhook marks that exact enrollment paid', (await store.get('enrollments', enrId))?.status === 'paid' && m?.enrollmentId === enrId);
+  check('Member gets business name, DOB, phone and password hash', m?.businessName === 'Acme Bakery' && m?.dateOfBirth === '1990-05-01' && m?.phone === '7025550100' && /^scrypt\$/.test(m?.passwordHash || ''));
+  const badPw = await post('/login/password', { email: 'new-buyer@example.com', password: 'wrong-password' });
+  check('Password sign-in: wrong password refused', badPw.status === 401);
+  const goodPw = await fetch(base + '/login/password', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ email: 'new-buyer@example.com', password: 'correct-horse-9' }).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  check('Password sign-in: right password signs in', goodPw.status === 303 && (goodPw.headers.get('set-cookie') || '').includes('ios_session='));
   check('Duplicate webhook is ignored', (await hook(payload, good)) === 200 && (await store.where('members', 'stripeCustomerId', sub.customer)).length === 1);
   const w2 = await fetch(base + '/welcome?session_id=' + csId, { redirect: 'manual' });
   check('After the webhook, /welcome signs the new member in', w2.status === 303 && (w2.headers.get('set-cookie') || '').includes('ios_session='));
@@ -174,7 +198,7 @@ async function hook(payload, header) {
   // Former member can't be routed into a no-trial charge from the public form
   calls.length = 0;
   await store.update('members', m.id, { status: 'ended' });
-  const again = await post('/checkout', { email: 'new-buyer@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' });
+  const again = await post('/checkout', { ...E, email: 'new-buyer@example.com', dob: '1990-05-01', phone: '702-555-0100', agree: 'yes', adult: 'yes' });
   check('Public form never starts a rejoin charge for a former member', again.status === 200 && !calls.some((c) => c[0] === 'checkout.sessions.create'));
 
   console.log(`\nAMOUNT DUE TODAY at signup: ${billing.money(dueToday)} (then $100.00/month starting 30 days later)`);

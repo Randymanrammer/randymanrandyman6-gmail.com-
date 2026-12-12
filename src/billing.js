@@ -74,7 +74,7 @@ async function loadPrices() {
   }
   return {
     signup: await ensure('signup', 'Instant Online Success membership signup'),
-    plan: await ensure('plan', 'Instant Online Success plan (up to 3 sites built and hosted)'),
+    plan: await ensure('plan', 'Instant Online Success plan (up to 3 websites built for you)'),
     extra: await ensure('extra', 'Extra site (4th and up)'),
   };
 }
@@ -96,12 +96,13 @@ function amountDueToday(params, priceById) {
 
 // New signup: $4.99 one-time today + $100/month plan with a 30-day trial.
 // No extra-site ($25) items here - a new member has no sites yet.
-function signupParams(p, { email, ref, adult, dob, phone } = {}) {
+function signupParams(p, { email, ref, adult, dob, phone, businessName, enrollmentId } = {}) {
   if (!adult) throw new Error('signup needs the 18-or-older confirmation');
   if (!email) throw new Error('signup needs an email (members sign in with it)');
   const { checkDob, checkPhone } = require('./enroll');
   if (!checkDob(dob).ok) throw new Error('signup needs a date of birth showing 18 or older');
   if (!checkPhone(phone).ok) throw new Error('signup needs a phone number');
+  if (!enrollmentId) throw new Error('signup needs an enrollment record');
   const params = {
     mode: 'subscription',
     line_items: [{ price: p.plan.id, quantity: 1 }, { price: p.signup.id, quantity: 1 }],
@@ -109,17 +110,18 @@ function signupParams(p, { email, ref, adult, dob, phone } = {}) {
     cancel_url: `${config.baseUrl}/`,
     payment_method_collection: 'always',
     allow_promotion_codes: false,
-    metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes' },
-    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', dob, phone, consentAt: new Date().toISOString() } },
+    client_reference_id: String(enrollmentId),
+    metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', enrollmentId: String(enrollmentId) },
+    subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', dob, phone, businessName: String(businessName || ''), enrollmentId: String(enrollmentId), consentAt: new Date().toISOString() } },
     custom_text: { submit: { message: config.disclosure } },
   };
   if (ref && require('./referrals').validCode(ref)) params.subscription_data.metadata.ref = String(ref).toLowerCase();
   params.customer_email = email;
   return params;
 }
-const TERMS_VERSION = 'v4-2026-12-11'; // v3: members must be 18 or older; v4: enrollment asks date of birth + phone
+const TERMS_VERSION = 'v5-2026-12-12'; // v3: 18 or older; v4: date of birth + phone; v5: business name + password, enrollment record
 
-async function createCheckout({ email, member, ref, adult, dob, phone }) {
+async function createCheckout({ email, member, ref, adult, dob, phone, businessName, enrollmentId }) {
   const s = stripe();
   const p = await prices();
   const byId = { [p.signup.id]: p.signup, [p.plan.id]: p.plan, [p.extra.id]: p.extra };
@@ -141,7 +143,7 @@ async function createCheckout({ email, member, ref, adult, dob, phone }) {
     if (member.stripeCustomerId) params.customer = member.stripeCustomerId; else params.customer_email = member.email;
     expectToday = config.plan.monthlyCents + extra * config.plan.extraSiteCents;
   } else {
-    params = signupParams(p, { email, ref, adult, dob, phone });
+    params = signupParams(p, { email, ref, adult, dob, phone, businessName, enrollmentId });
     expectToday = config.plan.signupCents;
   }
   // Last check before Stripe: what we charge today must equal what the page said.
@@ -212,6 +214,15 @@ async function syncSubscription(sub, actor = 'stripe') {
   if (sub.metadata?.dob && !m?.dateOfBirth) patch.dateOfBirth = sub.metadata.dob;
   if (sub.metadata?.phone && !m?.phone) patch.phone = sub.metadata.phone;
   if (sub.metadata?.consentAt && !m?.consentAt) patch.consentAt = sub.metadata.consentAt;
+  if (sub.metadata?.businessName && !m?.businessName) patch.businessName = sub.metadata.businessName;
+  // The enrollment record this payment belongs to (same email only): copy the
+  // password hash onto the member and mark that exact enrollment paid.
+  const enr = sub.metadata?.enrollmentId ? await store.get('enrollments', String(sub.metadata.enrollmentId)) : null;
+  if (enr && enr.email === patch.email) {
+    if (enr.passwordHash && !m?.passwordHash) patch.passwordHash = enr.passwordHash;
+    if (!m?.enrollmentId) patch.enrollmentId = String(sub.metadata.enrollmentId);
+    if (enr.status !== 'paid') await store.update('enrollments', String(sub.metadata.enrollmentId), { status: 'paid', paidAt: now, subscriptionId: sub.id });
+  }
   if (sub.status === 'past_due') patch.pastDueSince = m?.pastDueSince || now;
   else patch.pastDueSince = null;
   let changed;

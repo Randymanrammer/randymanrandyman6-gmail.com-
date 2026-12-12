@@ -74,16 +74,29 @@ app.post('/checkout', wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   // Every member signs in with their email, so it is required up front.
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).send(page('Check email', `<p>${email ? 'That email looks wrong.' : 'Please enter your email. It is how you sign in.'}</p><p><a href="/">Back</a></p>`));
-  // Enrollment: date of birth (18 or older, checked here, not only in the browser) and phone.
-  const dob = require('./enroll').checkDob(req.body.dob);
-  if (!dob.ok) return res.status(400).send(page(dob.error === 'Members must be 18 or older.' ? '18 or older' : 'Check date of birth', `<p>${esc(dob.error)}</p><p><a href="/#enroll">Back</a></p>`));
-  const phone = require('./enroll').checkPhone(req.body.phone);
-  if (!phone.ok) return res.status(400).send(page('Check phone', `<p>${esc(phone.error)}</p><p><a href="/#enroll">Back</a></p>`));
+  // Enrollment: every field is checked here, not only in the browser.
+  const enroll = require('./enroll');
+  const back = '<p><a href="/#enroll">Back</a></p>';
+  const biz = enroll.checkBusinessName(req.body.businessName);
+  if (!biz.ok) return res.status(400).send(page('Check business name', `<p>${esc(biz.error)}</p>${back}`));
+  const pw = enroll.checkPassword(req.body.password);
+  if (!pw.ok) return res.status(400).send(page('Check password', `<p>${esc(pw.error)}</p>${back}`));
+  const dob = enroll.checkDob(req.body.dob);
+  if (!dob.ok) return res.status(400).send(page(dob.error === 'Members must be 18 or older.' ? '18 or older' : 'Check date of birth', `<p>${esc(dob.error)}</p>${back}`));
+  const phone = enroll.checkPhone(req.body.phone);
+  if (!phone.ok) return res.status(400).send(page('Check phone', `<p>${esc(phone.error)}</p>${back}`));
   const existing = await billing.memberByEmail(email);
   // The public form only ever starts a NEW signup ($4.99 today, 30-day start).
   // Former members rejoin from their dashboard, where the rejoin price is shown.
   if (existing) return res.send(page('Already a member', `<p>That email already has a membership${existing.status === 'ended' ? ' that ended. <a href="/login">Sign in</a> to rejoin from your dashboard.' : '. <a href="/login">Sign in</a>.'}</p>`));
-  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true, dob: dob.dob, phone: phone.phone });
+  // Enrollment record first; payment is tied to it by ID. Only the password HASH is kept.
+  const enrollmentId = await store.add('enrollments', {
+    email, businessName: biz.businessName, passwordHash: enroll.hashPassword(req.body.password),
+    dateOfBirth: dob.dob, phone: phone.phone, confirmed18: true, agreedToPrice: true,
+    status: 'pending_payment', createdAt: new Date().toISOString(),
+  });
+  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true, dob: dob.dob, phone: phone.phone, businessName: biz.businessName, enrollmentId });
+  await store.update('enrollments', enrollmentId, { checkoutSession: session.id });
   res.redirect(303, session.url);
 }));
 
@@ -117,6 +130,10 @@ app.get('/login', (req, res) => res.send(page('Sign in', `
 <label for="e">Email</label><input id="e" name="email" type="email" required autocomplete="email">
 <input type="hidden" name="next" value="${esc(req.query.next || '/dashboard')}">
 <button>Email me a sign-in link</button></form>
+<hr><form method="post" action="/login/password">
+<label for="pe">Email</label><input id="pe" name="email" type="email" required autocomplete="email">
+<label for="pp">Password</label><input id="pp" name="password" type="password" required autocomplete="current-password" maxlength="128">
+<button class="sec">Sign in with password</button></form>
 ${require('./firebase').configured() ? `<hr><button class="sec" id="gbtn" type="button">Sign in with Google</button><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="/login/google.js"></script>` : '<p class="mut small">Sign in with Google: Not connected</p>'}</div>`, { user: req.user })));
 
 app.post('/login', require('./security').rateLimit('login', 5, 10 * 60e3), wrap(async (req, res) => {
@@ -128,6 +145,21 @@ app.post('/login', require('./security').rateLimit('login', 5, 10 * 60e3), wrap(
   }
   const emailOn = config.has('RESEND_API_KEY');
   res.send(page('Check your email', `<p>${emailOn ? 'If that email has an account, a sign-in link is on its way.' : 'Email sign-in: Not connected.'}</p>`));
+}));
+
+// Password sign-in (password chosen at enrollment; only its hash is stored).
+// Never gives owner rights: the owner console still needs Google sign-in.
+app.post('/login/password', require('./security').rateLimit('login-pw', 8, 10 * 60e3), wrap(async (req, res) => {
+  if (!config.has('TOKEN_ENCRYPTION_KEY')) return res.status(503).send(page('Not connected', '<p>Sign-in: Not connected.</p>'));
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const m = email ? await billing.memberByEmail(email) : null;
+  const ok = require('./enroll').verifyPassword(req.body.password, m?.passwordHash || 'scrypt$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+  if (!m || !m.passwordHash || !ok) {
+    await oracle(email || 'visitor', 'login.password_failed', {});
+    return res.status(401).send(page('Sign in', '<p>That email and password don\'t match. <a href="/login">Try again</a> or use an emailed link.</p>'));
+  }
+  auth.startSession(res, m.email, 'password');
+  res.redirect(303, '/dashboard');
 }));
 
 app.get('/login/verify', wrap(async (req, res) => {

@@ -219,7 +219,7 @@ async function cost() {
   const st = (await store.get('cost_state', month)) || { month, warned: 0 };
   for (const level of [80, 100]) {
     if (pct >= level && st.warned < level) {
-      await owner(`AI spend at ${pct}% of budget`, `<p>AI this month: <b>$${spend.usd.toFixed(2)}</b> of $${budget.toFixed(2)} (${spend.calls} calls).</p><p>Members' monthly AI allowance caps each account. Google Cloud's own budget alerts (set by deploy script 3) cover hosting spend.</p>`);
+      await owner(`AI spend at ${pct}% of budget`, `<p>AI this month: <b>$${spend.usd.toFixed(2)}</b> of $${budget.toFixed(2)} (${spend.calls} calls).</p><p>Members' monthly AI allowance caps each account. Google Cloud's own budget alerts (set by deploy script 3) cover Google Cloud spend.</p>`);
       st.warned = level;
     }
   }

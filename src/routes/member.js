@@ -178,7 +178,7 @@ ${l.reply ? `<p class="mut">You replied ${esc(new Date(l.reply.at).toLocaleStrin
     const free = process.env.SUBDOMAINS_LIVE === 'yes' ? `<p>Free address: <a href="https://${esc(s.slug)}.${esc(config.domain)}/">${esc(s.slug)}.${esc(config.domain)}</a></p>` : `<p>Free address <b>${esc(s.slug)}.${esc(config.domain)}</b>: Coming soon.</p>`;
     res.send(page('Domain', `<h1>Web address for ${esc(s.details.businessName)}</h1><div class="card">${free}<p>Backup address (always on): <a href="/s/${esc(s.slug)}/">${esc(config.baseUrl.replace(/^https?:\/\//, ''))}/s/${esc(s.slug)}</a></p></div>
 <div class="card"><h2 style="margin-top:0">Your own domain</h2>${!ip ? '<p><b>Coming soon.</b> Custom domains turn on once our load balancer is ready.</p>' : `
-${mine.map((d) => `<p><b>${esc(d.host)}</b> - <span class="${d.status === 'verified' ? 'ok' : 'warn'}">${d.status === 'verified' ? 'Connected' : 'Waiting for DNS'}</span></p>${d.status !== 'verified' ? `<ol><li>Sign in where you bought <b>${esc(d.host)}</b> (GoDaddy, Namecheap, Google Domains, etc.).</li><li>Open <b>DNS settings</b>.</li><li>Add an <b>A record</b>: Host/Name <code>@</code>, Value <code>${esc(ip)}</code>. Delete other A records for @.</li><li>For www: add a <b>CNAME</b>: Host <code>www</code>, Value <code>${esc(d.host)}</code>.</li><li>Wait 10-60 minutes, then tap Check.</li></ol><form method="post" action="/sites/${s.id}/domain/${esc(d.id)}/verify"><button>Check now</button></form>` : ''}`).join('')}
+${mine.map((d) => `<p><b>${esc(d.host)}</b> - <span class="${d.status === 'verified' ? 'ok' : 'warn'}">${d.status === 'verified' ? 'Connected' : 'Waiting for DNS'}</span></p>${d.status !== 'verified' ? `<ol><li>Sign in where you bought <b>${esc(d.host)}</b> (GoDaddy, Namecheap, Google Domains, etc.).</li><li>Open <b>DNS settings</b>.</li><li>Add an <b>A record</b>: Name <code>@</code>, Value <code>${esc(ip)}</code>. Delete other A records for @.</li><li>For www: add a <b>CNAME</b>: Name <code>www</code>, Value <code>${esc(d.host)}</code>.</li><li>Wait 10-60 minutes, then tap Check.</li></ol><form method="post" action="/sites/${s.id}/domain/${esc(d.id)}/verify"><button>Check now</button></form>` : ''}`).join('')}
 ${mine.length ? '' : `<form method="post" action="/sites/${s.id}/domain"><label for="h">Domain</label><input id="h" name="host" placeholder="mybusiness.com" required><button>Add domain</button></form>`}`}
 <p class="mut small">HTTPS is free and renews automatically.</p></div><p><a href="/dashboard">Back</a></p>`, { user: req.user, flash: req.query.f || '' }));
   }));
@@ -226,6 +226,7 @@ ${mine.length ? '' : `<form method="post" action="/sites/${s.id}/domain"><label 
   app.get('/account/export', ...M, wrap(async (req, res) => {
     const m = { ...req.member };
     delete m.githubTokenBox;
+    delete m.passwordHash;
     const s = await store.where('sites', 'memberId', m.id);
     const data = { exportedAt: new Date().toISOString(), member: m, sites: s.map(({ doc, publishedDoc, ...rest }) => ({ ...rest, doc, publishedDoc })), leads: await store.where('leads', 'memberId', m.id), aiUsage: await store.where('ai_usage', 'memberId', m.id) };
     await oracle(req.user.email, 'account.data_exported', {});

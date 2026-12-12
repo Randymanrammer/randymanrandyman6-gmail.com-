@@ -13,9 +13,16 @@ check, the Oracle log (Firestore `oracle` collection) and an owner console at `/
 Price (shown exactly like this before checkout, with an unchecked "I agree" box):
 **$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each
 site after 3. Cancel anytime online.**
-Signup form also requires an email (members sign in with it by emailed link) and an unchecked
-"I am 18 or older" box; the server refuses checkout without either, and the 18+ confirmation is saved
-on the Stripe subscription (`age18`) and the member record (`confirmed18At`).
+Signup form also requires an email (members sign in with it by emailed link or password), business name,
+password (8-128 chars, stored only as a scrypt hash, never sent to Stripe), date of birth (date picker,
+18+ checked on the server too), phone (10-15 digits) and an unchecked "I am 18 or older" box. "Continue to
+payment" stays disabled, with a "Still needed:" line, until all of that plus "I agree" is done; the server
+refuses checkout if any is missing or under 18. Checkout first saves an `enrollments` record and puts its ID
+in the Stripe metadata (`enrollmentId`); the webhook marks that exact enrollment paid. The 18+ confirmation is
+saved on the Stripe subscription (`age18`) and the member record (`confirmed18At`).
+Wording: we BUILD websites ("Your business website, built for you."); no "host/hosted/hosting" in page text.
+`/status` (footer link) shows Gemini, Payments (Stripe) and Email as "Connected" only when a real live call
+passes right now (rechecked at most every 30 s), otherwise "Not connected". Never shows key values.
 Stripe Checkout = `mode=subscription`, `$100/month` price with `trial_period_days=30`, plus a one-time
 `$4.99` price. Extra sites ($25/month) are never charged at signup. Amount due today = $4.99.
 Membership turns on ONLY from the signature-checked Stripe webhook (`/webhooks/stripe`), never from

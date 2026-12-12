@@ -8,7 +8,7 @@ const config = require('./config');
 const F = (id, label, tested, needs = [], env = []) => ({ id, label, tested, needs, env });
 const features = [
   F('signup', 'Sign up online: $4.99 today, first $100 bill 30 days later', true, ['STRIPE_SECRET_KEY']),
-  F('sites3', 'Up to 3 sites built and hosted on the $100 plan', true, ['STRIPE_SECRET_KEY']),
+  F('sites3', 'Up to 3 websites built for you on the $100 plan', true, ['STRIPE_SECRET_KEY']),
   F('extra', 'Extra sites: $25/month each, add or remove anytime', true, ['STRIPE_SECRET_KEY']),
   F('cancel', 'Cancel anytime; access stays until your paid period ends', true, ['STRIPE_SECRET_KEY']),
   F('billing', 'Billing page: next bill, card on file, past invoices', true, ['STRIPE_SECRET_KEY']),
@@ -20,7 +20,7 @@ const features = [
   F('images', 'Photo upload with crop, resize and auto-compress', true),
   F('templates', '10 starter templates, brand kit, light and dark mode', true),
   F('a11y', 'Accessible and fast by default, checked on every publish', true),
-  F('hosting', 'Hosting included, with backup address success-domain.com/s/your-site', true),
+  F('hosting', 'Publish your site, with backup address success-domain.com/s/your-site', true),
   F('subdomain', 'Free address: your-site.success-domain.com', true, [], ['SUBDOMAINS_LIVE']),
   F('domains', 'Custom domains with step-by-step DNS help', true, [], ['LB_IP']),
   F('backups', 'Daily backups with one-tap restore', true),

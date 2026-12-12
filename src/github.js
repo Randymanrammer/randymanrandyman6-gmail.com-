@@ -35,7 +35,7 @@ async function exportFiles(site, doc) {
     const a = await store.get('assets', id);
     if (a) files.push({ path: `a/${id}`, content: Buffer.from(a.data, 'base64') });
   }
-  files.push({ path: 'README.md', content: Buffer.from(`# ${site.details?.businessName || site.slug}\n\nExported from ${config.brand}. Static HTML: open index.html or host on any static host.\n`) });
+  files.push({ path: 'README.md', content: Buffer.from(`# ${site.details?.businessName || site.slug}\n\nExported from ${config.brand}. Static HTML: open index.html, or upload these files to any web service you choose.\n`) });
   return files;
 }
 

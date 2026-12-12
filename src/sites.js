@@ -181,7 +181,7 @@ function offlinePage(reason) {
   const msg = reason === 'draft' ? 'This site is not published yet.' : reason === 'missing' ? 'There is no site at this address.' : 'This site is offline right now.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Site unavailable</title>
 <style>body{font:17px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px;text-align:center;background:#fff;color:#222}@media (prefers-color-scheme:dark){body{background:#111;color:#eee}}</style></head>
-<body><div><h1>${msg}</h1><p>Hosted by ${esc(config.brand)}</p></div></body></html>`;
+<body><div><h1>${msg}</h1><p>Built with ${esc(config.brand)}</p></div></body></html>`;
 }
 
 module.exports = { createSite, removeSite, setPublished, siteBySlug, liveState, renderSite, offlinePage, getOwnedSite, slugify, ensureDoc, saveDoc, versions, restoreVersion, addVersion, publish, forcePublish, floorPlan, RESERVED };
