@@ -71,16 +71,19 @@ gcloud run deploy $S --source ~/ios-gate/legacy-gate --region $R --project $P --
   --set-env-vars MAIN_URL=$MAIN,LEGACY_URL=$LURL,LEGACY_AUTH=1,LEGACY_GATE=1 --clear-secrets --command="" --args="" --quiet
 gcloud run services update-traffic $S --region $R --project $P --to-latest --quiet >/dev/null
 
-# Live check of the old address.
-ok=1; chk(){ if [ "$1" = 1 ]; then echo "PASS  $2"; else echo "FAIL  $2"; ok=0; fi; }
-LOC=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$URL/")
-chk $([ "$LOC" = "302 $MAIN/" ] && echo 1) "$URL/ -> main site ($LOC)"
-HOME_HTML=$(curl -sL "$URL/" | grep -ci 'buy\.stripe\.com' || true)
-chk $([ "$HOME_HTML" = 0 ] && echo 1) "no buy.stripe.com link reachable from the old home page"
+# Live check of the old address. Every check prints PASS or FAIL; a failed check or a dropped
+# connection never stops the script, so the summary and the undo line always print.
+# "Stripe payment link" = buy.stripe.com or checkout.stripe.com (the word Stripe in policy text is fine).
+ok=1; chk(){ if [ "${1:-}" = 1 ]; then echo "PASS  ${2:-}"; else echo "FAIL  ${2:-}"; ok=0; fi; }
+PAY='(buy|checkout)\.stripe\.com'
+LOC=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$URL/" || true)
+chk "$([ "$LOC" = "302 $MAIN/" ] && echo 1)" "$URL/ -> main site ($LOC)"
+HOME_HTML=$(curl -sL "$URL/" || true)
+chk "$([ -n "$HOME_HTML" ] && ! grep -qiE "$PAY" <<<"$HOME_HTML" && echo 1)" "no Stripe payment link reachable from the old home page"
 for p in privacy terms refund; do
-  C=$(curl -s -o /tmp/ios-$p.html -w '%{http_code}' "$URL/$p")
-  chk $([ "$C" = 200 ] && ! grep -qi 'stripe\.com' /tmp/ios-$p.html && echo 1) "$URL/$p shows (HTTP $C), no Stripe link"
+  C=$(curl -s -o /tmp/ios-$p.html -w '%{http_code}' "$URL/$p" || true)
+  chk "$([ "$C" = 200 ] && ! grep -qiE "$PAY" /tmp/ios-$p.html && echo 1)" "$URL/$p shows (HTTP $C), no Stripe payment link"
 done
-PUB=$(curl -s -o /dev/null -w '%{http_code}' "$LURL/")
-chk $([ "$PUB" = 403 ] || [ "$PUB" = 401 ] && echo 1) "private copy is not public (HTTP $PUB)"
-echo; [ $ok = 1 ] && echo "STEP 1 DONE: old checkout skip closed." || echo "Some checks FAILED - send Claude the lines above. Undo: $(cat ~/ios-old-site-undo.txt)"
+PUB=$(curl -s -o /dev/null -w '%{http_code}' "$LURL/" || true)
+chk "$({ [ "$PUB" = 403 ] || [ "$PUB" = 401 ]; } && echo 1)" "private copy is not public (HTTP $PUB)"
+echo; [ $ok = 1 ] && echo "STEP 1 DONE: old checkout skip closed." || echo "Some checks FAILED - send Claude the lines above. Undo: $(cat ~/ios-old-site-undo.txt 2>/dev/null)"
