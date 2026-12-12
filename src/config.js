@@ -53,7 +53,8 @@ config.disclosure =
 // Public business details, payment link and policy links (set by Randy, 2026-12-02).
 config.paymentLink = 'https://buy.stripe.com/fZu9AU6Jd1wS3tJgOseEo01';
 config.buyNote = "$4.99 to start, then $100 per month after 30 days. Cancel anytime. After you pay, we'll email you to get your website started.";
-config.businessAddress = '4378 Wyoming Avenue, Las Vegas, NV';
+// Mailing address comes only from the BUSINESS_MAILING_ADDRESS secret (blank = not shown).
+Object.defineProperty(config, 'businessAddress', { enumerable: true, get: () => val('BUSINESS_MAILING_ADDRESS') });
 config.businessPhone = '702-526-1042';
 config.contactEmail = 'randymanrandyman6@gmail.com';
 config.description = 'Instant Online Success builds and hosts websites for small businesses: build up to 3 sites with a chat builder and live preview, publish them, and manage them online.';
