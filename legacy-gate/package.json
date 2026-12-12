@@ -1,0 +1,10 @@
+{
+  "name": "instant-online-success-legacy-gate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Front door for the older instant-online-success-site address: sends everyone to the main site, keeps policy pages, never opens Stripe",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=22" },
+  "license": "UNLICENSED"
+}
