@@ -22,7 +22,7 @@ When it says it is running, open http://localhost:8080 to see the site.
 ```
 You are working on Instant Online Success Platform v1 + Bots v1, in the folder platform-v1
 (repo Randymanrammer/randymanrandyman6-gmail.com-, branch ccr-f92c5f5e-sslrb1).
-Owner: Randy Edwards, Instant Online Success LLC. Owner login: randymanrandyman6@gmail.com, checked on the server.
+Owner: Randy Lee Edwards, Instant Online Success LLC. Owner login: randymanrandyman6@gmail.com, checked on the server.
 Google Cloud project studio-6940633442-14aec, region us-west1, Cloud Run service instant-online-success-platform.
 
 Read platform-v1/CLAUDE.md first and follow every rule in it.
