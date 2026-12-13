@@ -96,7 +96,7 @@ function amountDueToday(params, priceById) {
 
 // New signup: $4.99 one-time today + $100/month plan with a 30-day trial.
 // No extra-site ($25) items here - a new member has no sites yet.
-function signupParams(p, { email, ref, adult, dob, phone } = {}) {
+function signupParams(p, { email, ref, adult, dob, phone, enrollmentId } = {}) {
   if (!adult) throw new Error('signup needs the 18-or-older confirmation');
   if (!email) throw new Error('signup needs an email (members sign in with it)');
   const { checkDob, checkPhone } = require('./enroll');
@@ -111,15 +111,17 @@ function signupParams(p, { email, ref, adult, dob, phone } = {}) {
     allow_promotion_codes: false,
     metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes' },
     subscription_data: { trial_period_days: config.plan.trialDays, metadata: { flow: 'signup', terms: TERMS_VERSION, age18: 'yes', dob, phone, consentAt: new Date().toISOString() } },
+    ...(enrollmentId ? { client_reference_id: String(enrollmentId) } : {}),
     custom_text: { submit: { message: config.disclosure } },
   };
   if (ref && require('./referrals').validCode(ref)) params.subscription_data.metadata.ref = String(ref).toLowerCase();
+  if (enrollmentId) { params.metadata.enrollment = String(enrollmentId); params.subscription_data.metadata.enrollment = String(enrollmentId); }
   params.customer_email = email;
   return params;
 }
-const TERMS_VERSION = 'v4-2026-12-11'; // v3: members must be 18 or older; v4: enrollment asks date of birth + phone
+const TERMS_VERSION = 'v5-2026-12-13'; // v3: 18+; v4: date of birth + phone; v5: exact price text, hosting included, refund Option B
 
-async function createCheckout({ email, member, ref, adult, dob, phone }) {
+async function createCheckout({ email, member, ref, adult, dob, phone, enrollmentId }) {
   const s = stripe();
   const p = await prices();
   const byId = { [p.signup.id]: p.signup, [p.plan.id]: p.plan, [p.extra.id]: p.extra };
@@ -141,7 +143,7 @@ async function createCheckout({ email, member, ref, adult, dob, phone }) {
     if (member.stripeCustomerId) params.customer = member.stripeCustomerId; else params.customer_email = member.email;
     expectToday = config.plan.monthlyCents + extra * config.plan.extraSiteCents;
   } else {
-    params = signupParams(p, { email, ref, adult, dob, phone });
+    params = signupParams(p, { email, ref, adult, dob, phone, enrollmentId });
     expectToday = config.plan.signupCents;
   }
   // Last check before Stripe: what we charge today must equal what the page said.
@@ -230,6 +232,11 @@ async function syncSubscription(sub, actor = 'stripe') {
     m = { ...m, ...patch };
   }
   if (changed) await oracle(actor, changed, { member: m.id, email: m.email, status: m.status, subscriptionStatus: sub.status, cancelAtPeriodEnd: m.cancelAtPeriodEnd, extraSitesBilled: m.extraSitesBilled });
+  // Tie the payment to its enrollment record (only ever from the signed webhook path).
+  if (sub.metadata?.enrollment) {
+    if (!m.enrollmentId) { await store.update('members', m.id, { enrollmentId: sub.metadata.enrollment }); m.enrollmentId = sub.metadata.enrollment; }
+    await require('./enroll').markPaid(sub.metadata.enrollment, m.id);
+  }
   return m;
 }
 
@@ -394,7 +401,7 @@ async function billingSummary(member) {
     cancelAtPeriodEnd: !!sub.cancel_at_period_end || !!sub.cancel_at,
     items: sub.items.data.map((i) => ({ name: i.price.nickname || (i.price.lookup_key === LOOKUP.extra ? 'Extra site' : 'Plan: up to 3 sites'), quantity: i.quantity, unitCents: i.price.unit_amount })),
     next, card,
-    invoices: inv.data.map((i) => ({ id: i.id, number: i.number, date: i.created, amountPaid: i.amount_paid, amountDue: i.amount_due, status: i.status, url: i.hosted_invoice_url, pdf: i.invoice_pdf })),
+    invoices: inv.data.map((i) => ({ id: i.id, signupFee: isSignupInvoice(i), number: i.number, date: i.created, amountPaid: i.amount_paid, amountDue: i.amount_due, status: i.status, url: i.hosted_invoice_url, pdf: i.invoice_pdf })),
   };
 }
 
@@ -419,19 +426,46 @@ async function portalUrl(member) {
   return sess.url;
 }
 
+// ---------- Refund Option B (Randy, 2026-12-13) ----------
+// The $4.99 signup fee is refundable only before building starts (the member
+// has not created any site yet), never after. Nothing here moves money: a
+// refund is only ever QUEUED for Randy's Owner Approval Queue.
+async function buildingStarted(member) {
+  if (member.buildingStartedAt) return true;
+  return (await store.where('sites', 'memberId', member.id)).length > 0;
+}
+const isSignupInvoice = (inv) => inv.billing_reason === 'subscription_create';
+
+// 2-tap cancel before building: the plan ends right away (the $100/month never
+// starts) and the $4.99 refund waits in the approval queue for Randy.
+async function cancelBeforeBuilding(member, actor) {
+  if (await buildingStarted(member)) throw Object.assign(new Error('Building has started, so the $4.99 is no longer refundable. Your plan cancels at the end of the paid period instead.'), { status: 409 });
+  const s = stripe();
+  const sub = await s.subscriptions.cancel(member.subscriptionId);
+  const m = (await syncSubscription(sub, actor)) || member;
+  const inv = (await s.invoices.list({ subscription: member.subscriptionId, limit: 10 })).data.find((i) => isSignupInvoice(i) && i.amount_paid > 0);
+  const approval = inv ? await requestRefund(member, inv.id, 'Refund Option B: cancelled before building started', { optionB: true }) : null;
+  await oracle(actor, 'member.cancel.before_building', { member: member.id, subscription: member.subscriptionId, refundQueued: !!approval });
+  return { member: m, approval, refundCents: inv ? Math.min(inv.amount_paid, config.plan.signupCents) : 0 };
+}
+
 // ---------- Refund approval queue ----------
-async function requestRefund(member, invoiceId, reason) {
+async function requestRefund(member, invoiceId, reason, { optionB = false } = {}) {
   const inv = await stripe().invoices.retrieve(invoiceId);
   if (inv.customer !== member.stripeCustomerId) throw new Error('That invoice is not yours');
   if (!inv.amount_paid) throw new Error('Nothing was paid on that invoice');
+  if (isSignupInvoice(inv) && !optionB && await buildingStarted(member)) {
+    throw Object.assign(new Error('The $4.99 signup fee is refundable only before you start building.'), { status: 409 });
+  }
   const dup = (await store.where('approvals', 'invoiceId', invoiceId)).find((a) => a.status === 'pending');
   if (dup) return dup.id;
+  const amountCents = isSignupInvoice(inv) ? Math.min(inv.amount_paid, config.plan.signupCents) : inv.amount_paid;
   const id = await store.add('approvals', {
     type: 'refund', status: 'pending', memberId: member.id, email: member.email,
-    invoiceId, amountCents: inv.amount_paid, reason: String(reason || '').slice(0, 1000),
+    invoiceId, amountCents, reason: String(reason || '').slice(0, 1000), optionB,
     requestedAt: new Date().toISOString(),
   });
-  await oracle(member.email, 'refund.requested', { approval: id, invoiceId, amountCents: inv.amount_paid });
+  await oracle(member.email, 'refund.requested', { approval: id, invoiceId, amountCents, optionB });
   return id;
 }
 
@@ -449,7 +483,7 @@ async function executeApprovedRefund(approval, ownerEmail) {
 module.exports = {
   stripe, connected, isTestMode, prices, amountDueToday, signupParams, priceMatches, TERMS_VERSION,
   _setClientForTests: (c) => { _stripe = c; _prices = null; },
-  money, fmtDate, createCheckout, syncSubscription, hostingAllowed,
+  money, fmtDate, createCheckout, syncSubscription, hostingAllowed, buildingStarted, cancelBeforeBuilding,
   constructEvent, handleEvent, activeSites, extraSitesNeeded, setExtraSites, cancel, resume,
   billingSummary, portalUrl, requestRefund, executeApprovedRefund, memberByEmail, memberByCustomer, welcome, LOOKUP,
 };

@@ -232,17 +232,21 @@ ${n.map((x) => `<div class="card"><b>${esc(x.title)}</b> <span class="mut small"
   }));
 
   // Item 100: public status page.
+  // Never errors: if a database read fails (Firestore not ready, missing
+  // permission, odd record), that line says "Not reporting yet" instead of a 500.
   app.get('/status', wrap(async (req, res) => {
-    const runs = await store.all('botruns');
-    const days = (await store.all('uptime_days')).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 7);
-    const checks = days.reduce((a, d) => a + (d.platformChecks || 0), 0);
-    const ok = days.reduce((a, d) => a + (d.platformOk || 0), 0);
+    const safe = async (col) => { try { return (await store.all(col)).filter((d) => d && typeof d === 'object'); } catch (e) { console.error('status read', col, e.message); return []; } };
+    const iso = (v) => (typeof v === 'string' ? v : v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v instanceof Date ? v.toISOString() : '');
+    const runs = (await safe('botruns')).map((r) => ({ ...r, startedAt: iso(r.startedAt) }));
+    const days = (await safe('uptime_days')).sort((a, b) => (String(a.day) < String(b.day) ? 1 : -1)).slice(0, 7);
+    const checks = days.reduce((a, d) => a + (Number(d.platformChecks) || 0), 0);
+    const ok = days.reduce((a, d) => a + (Number(d.platformOk) || 0), 0);
     const up = (b) => { const r = runs.filter((x) => x.bot === b && x.finishedAt).sort((x, y) => (x.startedAt < y.startedAt ? 1 : -1))[0]; return r ? { ok: r.ok, at: r.startedAt } : null; };
-    const sitesUp = (await store.all('uptime'));
+    const sitesUp = (await safe('uptime')).map((u) => ({ ...u, lastCheck: iso(u.lastCheck) }));
     const rows = [['Website builder & dashboard', { ok: true, at: new Date().toISOString() }], ['Member sites', sitesUp.length ? { ok: sitesUp.every((s) => s.up), at: sitesUp.map((s) => s.lastCheck).sort().pop() } : null], ['Uptime monitor', up('uptime')], ['Daily backups', up('backup')], ['Payments', billing.connected() ? { ok: true, at: new Date().toISOString() } : null]];
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.send(page('Status', `<h1>Platform status</h1><div class="card">${rows.some(([, v]) => v && !v.ok) ? '<p style="font-size:22px"><b class="bad">● Some systems have problems</b></p>' : '<p style="font-size:22px"><b class="ok">● All reporting systems operational</b></p>'}${checks ? `<p>Uptime last 7 days: <b>${((ok / checks) * 100).toFixed(2)}%</b> (${checks} checks)</p>` : '<p class="mut">Uptime history starts after the first checks.</p>'}</div>
-<div class="card"><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v ? (v.ok ? '<span class="ok">Operational</span>' : '<span class="bad">Problem</span>') : '<span class="mut">Not reporting yet</span>'}</td><td class="mut small">${v?.at ? esc(v.at.slice(0, 16).replace('T', ' ')) + ' UTC' : ''}</td></tr>`).join('')}</table></div>`, { user: req.user }));
+<div class="card"><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v ? (v.ok ? '<span class="ok">Operational</span>' : '<span class="bad">Problem</span>') : '<span class="mut">Not reporting yet</span>'}</td><td class="mut small">${v?.at ? esc(String(v.at).slice(0, 16).replace('T', ' ')) + ' UTC' : ''}</td></tr>`).join('')}</table></div>`, { user: req.user }));
   }));
 }
 

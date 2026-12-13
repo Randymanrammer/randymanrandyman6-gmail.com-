@@ -83,7 +83,16 @@ app.post('/checkout', wrap(async (req, res) => {
   // The public form only ever starts a NEW signup ($4.99 today, 30-day start).
   // Former members rejoin from their dashboard, where the rejoin price is shown.
   if (existing) return res.send(page('Already a member', `<p>That email already has a membership${existing.status === 'ended' ? ' that ended. <a href="/login">Sign in</a> to rejoin from your dashboard.' : '. <a href="/login">Sign in</a>.'}</p>`));
-  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true, dob: dob.dob, phone: phone.phone });
+  // Duplicate check before any charge: a paid or still-open signup for this email
+  // never gets a second Stripe Checkout.
+  const enroll = require('./enroll');
+  const busy = await enroll.inProgress(email, billing.stripe());
+  if (busy?.state === 'paid') return res.send(page('Already enrolled', '<p>That email already paid to enroll. Your membership is being set up. <a href="/login">Sign in</a> in a minute.</p>'));
+  if (busy?.state === 'open') return res.redirect(303, busy.url);
+  // Save the enrollment record first; the payment is tied to it.
+  const enrollmentId = await enroll.startEnrollment({ email, dob: dob.dob, phone: phone.phone, ref: require('./referrals').validCode(req.body.ref) ? String(req.body.ref).toLowerCase() : '' });
+  const session = await billing.createCheckout({ email, ref: req.body.ref, adult: true, dob: dob.dob, phone: phone.phone, enrollmentId });
+  await store.update('enrollments', enrollmentId, { checkoutSessionId: session.id, updatedAt: new Date().toISOString() });
   res.redirect(303, session.url);
 }));
 
@@ -171,6 +180,7 @@ app.get('/dashboard', auth.requireLogin, needMember, wrap(async (req, res) => {
   }).join('');
 
   const canBuild = m.status === 'active';
+  const started = await billing.buildingStarted(m);
   res.send(page('Dashboard', `
 ${req.query.welcome ? '<p class="flash">Welcome! Your membership is active.</p>' : ''}
 <h1>Your dashboard</h1>
@@ -208,7 +218,10 @@ ${m.status === 'ended'
     ? `<form method="post" action="/rejoin"><p>Rejoin to bring back your sites and settings: $100.00/month starting today${active.length > inc ? `, plus $25/month for each of your ${active.length - inc} extra sites` : ''}. Cancel anytime online.</p><label class="check"><input type="checkbox" name="agree" value="yes" required> <span>I agree to these charges.</span></label><p><button>Rejoin</button></p></form>`
     : m.cancelAtPeriodEnd
       ? `<form method="post" action="/resume"><button class="sec">Keep my membership</button></form>`
-      : `<details><summary><b>Cancel membership</b></summary><form method="post" action="/cancel"><p>You keep full access until ${billing.fmtDate(accessUntil)}. No more charges after that. Sites are kept, not deleted.</p><button class="danger">Yes, cancel</button></form></details>`}
+      : !started
+        ? `<details><summary><b>Cancel membership</b></summary><form method="post" action="/cancel"><p>You have not started building yet, so this cancels <b>right away</b>: your $100.00/month never starts, and your $4.99 refund is sent for approval (it usually reaches your card 5-10 business days after it is approved).</p><button class="danger">Yes, cancel now</button></form></details>
+<p class="mut small">${esc(config.refundNote)}</p>`
+        : `<details><summary><b>Cancel membership</b></summary><form method="post" action="/cancel"><p>You keep full access until ${billing.fmtDate(accessUntil)}. No more charges after that. Sites are kept, not deleted. You started building, so the $4.99 is not refundable.</p><button class="danger">Yes, cancel</button></form></details>`}
 </div>`, { user: req.user }));
 }));
 
@@ -239,7 +252,23 @@ app.post('/sites/:id/remove', auth.requireLogin, needMember, wrap(async (req, re
   res.redirect(303, '/dashboard');
 }));
 
+// "Cancel my plan" link (footer, emails): signs in, then Dashboard -> Membership -> Cancel.
+app.get('/cancel', (req, res) => {
+  if (req.user) return res.redirect(303, '/dashboard#cancel');
+  res.send(page('Cancel my plan', `<h1>Cancel my plan</h1><div class="card"><p>Cancel online in 2 taps: sign in, then on your dashboard tap <b>Cancel membership</b> and <b>Yes, cancel</b>.</p>
+<p><a class="btn" href="/login?next=${encodeURIComponent('/dashboard#cancel')}">Sign in to cancel</a></p>
+<p class="small">${esc(config.refundNote)}</p>
+<p class="mut small">Can't sign in? Email <a href="mailto:${esc(config.contactEmail)}?subject=Cancel%20my%20plan">${esc(config.contactEmail)}</a>.</p></div>`));
+});
+
 app.post('/cancel', auth.requireLogin, needMember, wrap(async (req, res) => {
+  // Refund Option B: before building starts, cancel right away and queue the $4.99 refund.
+  if (!req.member.cancelAtPeriodEnd && req.member.status !== 'ended' && !(await billing.buildingStarted(req.member))) {
+    const r = await billing.cancelBeforeBuilding(req.member, actor(req));
+    const amt = billing.money(r.refundCents || config.plan.signupCents);
+    await sendEmail({ to: req.member.email, kind: 'cancel_confirm', subject: 'Your membership is cancelled', html: `<p>Your membership is cancelled. Your $100.00/month plan will never start and you won't be charged again.</p><p>${r.approval ? `Your ${amt} refund was sent for approval. You'll get an email when it is approved.` : 'We could not find the $4.99 payment automatically; reply to this email and we will look into it.'}</p>` });
+    return res.send(page('Cancelled', `<h1>Your membership is cancelled.</h1><div class="card"><p>Your $100.00/month plan will never start. You won't be charged again.</p><p>${r.approval ? `Your ${amt} refund was sent for approval. You'll get an email when it is approved.` : 'We could not find the $4.99 payment automatically. Email us and we will look into it.'}</p></div>`, { user: req.user }));
+  }
   const m = await billing.cancel(req.member, actor(req));
   const until = m.subscriptionStatus === 'trialing' ? m.trialEnd : m.currentPeriodEnd;
   await sendEmail({ to: m.email, kind: 'cancel_confirm', subject: 'Your membership is cancelled', html: `<p>Your membership is cancelled. You keep full access until <b>${billing.fmtDate(until)}</b> and won't be charged again.</p><p>Changed your mind? <a href="${config.baseUrl}/dashboard">Keep my membership</a></p>` });
@@ -261,8 +290,9 @@ app.get('/billing', auth.requireLogin, needMember, wrap(async (req, res) => {
   if (!billing.connected()) return res.send(page('Billing', '<p>Billing: Not connected.</p>', { user: req.user }));
   const b = await billing.billingSummary(req.member);
   const pending = (await store.where('approvals', 'memberId', req.member.id)).filter((a) => a.type === 'refund');
+  const started = await billing.buildingStarted(req.member);
   const invRows = b.invoices.map((i) => `<tr><td>${billing.fmtDate(i.date)}</td><td>${esc(i.number || '')}</td><td>${billing.money(i.amountPaid || i.amountDue)}</td><td>${esc(i.status)}</td>
-<td>${i.url ? `<a href="${esc(i.url)}">View</a>` : ''}${i.amountPaid > 0 && !pending.find((p) => p.invoiceId === i.id) ? ` <details><summary>Request refund</summary><form method="post" action="/billing/refund-request"><input type="hidden" name="invoiceId" value="${esc(i.id)}"><label>Reason</label><textarea name="reason" rows="2" maxlength="1000" required></textarea><button class="sec">Send request</button></form></details>` : ''}</td></tr>`).join('');
+<td>${i.url ? `<a href="${esc(i.url)}">View</a>` : ''}${i.amountPaid > 0 && !pending.find((p) => p.invoiceId === i.id) && !(i.signupFee && started) ? ` <details><summary>Request refund</summary><form method="post" action="/billing/refund-request"><input type="hidden" name="invoiceId" value="${esc(i.id)}"><label>Reason</label><textarea name="reason" rows="2" maxlength="1000" required></textarea><button class="sec">Send request</button></form></details>` : ''}</td></tr>`).join('');
   res.send(page('Billing', `<h1>Billing</h1>
 <div class="card"><h2 style="margin-top:0">Plan</h2><ul>${b.items.map((i) => `<li>${esc(i.name)}${i.quantity > 1 ? ` x ${i.quantity}` : ''} - ${billing.money(i.unitCents * i.quantity)}/month</li>`).join('')}</ul>
 <p>${b.cancelAtPeriodEnd ? `Cancelled. Access until ${billing.fmtDate(b.status === 'trialing' ? b.trialEnd : b.periodEnd)}. No further charges.` : b.next ? `Next charge: <b>${billing.money(b.next.amountCents)}</b> on <b>${billing.fmtDate(b.next.date)}</b>` : 'No upcoming charge.'}</p>
@@ -273,7 +303,10 @@ ${pending.length ? `<h3>Refund requests</h3><ul>${pending.map((p) => `<li>${bill
 }));
 app.post('/billing/portal', auth.requireLogin, needMember, wrap(async (req, res) => res.redirect(303, await billing.portalUrl(req.member))));
 app.post('/billing/refund-request', auth.requireLogin, needMember, wrap(async (req, res) => {
-  await billing.requestRefund(req.member, String(req.body.invoiceId || ''), req.body.reason);
+  try { await billing.requestRefund(req.member, String(req.body.invoiceId || ''), req.body.reason); } catch (e) {
+    if (e.status) return res.status(e.status).send(page('Refund', `<p>${esc(e.message)}</p><p><a href="/billing">Back to billing</a></p>`, { user: req.user }));
+    throw e;
+  }
   res.send(page('Refund requested', '<p>Your refund request was sent for review. You will get an email with the answer.</p><p><a href="/billing">Back to billing</a></p>', { user: req.user }));
 }));
 

@@ -22,7 +22,13 @@ const check = (name, ok, info = '') => { results.push(!!ok); console.log(`${ok ?
   }
   const homeHtml = await (await fetch(base + '/')).text();
   check('Home works with no Stripe key ("Not connected")', homeHtml.includes('Not connected'));
-  check('Home has no hosting wording ("hosted for you" / "Hosting included") and no bare Stripe link', !/hosted for you|hosting included/i.test(homeHtml) && !/(buy|checkout)\.stripe\.com/i.test(homeHtml));
+  // Randy hosts every member site (2026-12-13): the main site says so.
+  check('Home says hosting is included ("built and hosted for you", "Hosting included") and has no bare Stripe link', /built and hosted for you/i.test(homeHtml) && /Hosting included/.test(homeHtml) && !/(buy|checkout)\.stripe\.com/i.test(homeHtml));
+  check('Home shows refund Option B and a no-guarantee line', homeHtml.includes('refundable only before you start building') && homeHtml.includes('We do not promise any income'));
+  const st = await fetch(base + '/status');
+  check('/status page loads (200)', st.status === 200 && (await st.text()).includes('Platform status'));
+  const cx = await fetch(base + '/cancel', { redirect: 'manual' });
+  check('/cancel (footer link) is an online cancel page, not email-only', cx.status === 200 && (await cx.text()).includes('Sign in to cancel'));
   check('Owner console closed without owner Google sign-in', (await fetch(base + '/owner', { redirect: 'manual' })).status === 404);
   const a = await sendEmail({ to: 'x@example.com', subject: 'News', html: '<p>hi</p>', kind: 'newsletter', marketing: true });
   check('Marketing email without unsubscribe link is blocked', /blocked/.test(a.status), a.status);

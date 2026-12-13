@@ -59,24 +59,28 @@ const buyButton = () => `<p><a class="btn" href="#enroll">Get started for $4.99<
 
 function home({ stripeConnected, user, ref }) {
   return page('Websites for your business', `
-<h1>Your business online, built for you.</h1>
+<h1>Your business online, built and hosted for you.</h1>
 <p class="mut">${esc(config.businessName)}</p>
 ${buyButton()}
 <div class="card" id="pricing">
   <h2 style="margin-top:0">Membership</h2>
   <p class="price"><b>${esc(config.disclosure)}</b></p>
+  <p><b>${esc(config.hostingNote)}</b></p>
+  <p class="small">Refunds: ${esc(config.refundNote)}</p>
+  <p class="mut small">${esc(config.noGuarantee)}</p>
   ${buyButton()}
   <h3 id="enroll">Enroll</h3>
   ${stripeConnected ? `
   <form method="post" action="/checkout" id="go">
+    <label class="check"><input type="checkbox" name="adult" value="yes" id="adult" required> <span>I am 18 or older. (Members must be 18 or older; we check your date of birth too.)</span></label>
     <label for="email">Email (this is how you sign in)</label>
     <input id="email" name="email" type="email" autocomplete="email" required>
     <label for="dob">Date of birth</label>
     <input id="dob" name="dob" type="date" autocomplete="bday" max="${(() => { const t = new Date(); t.setUTCFullYear(t.getUTCFullYear() - 18); return t.toISOString().slice(0, 10); })()}" required>
     <label for="phone">Phone</label>
     <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="25" required>${ref ? `<input type="hidden" name="ref" value="${esc(ref)}"><p class="mut small">A member referred you.</p>` : ''}
-    <label class="check"><input type="checkbox" name="adult" value="yes" id="adult" required> <span>I am 18 or older.</span></label>
-    <label class="check"><input type="checkbox" name="agree" value="yes" id="agree" required> <span>I agree: ${esc(config.disclosure)} See the <a href="${config.links.terms}">Terms</a>, <a href="${config.links.refund}">Refund and cancellation policy</a> and <a href="${config.links.privacy}">Privacy policy</a>.</span></label>
+    <p class="mut small">We never ask for your Social Security number, EIN or bank login.</p>
+    <label class="check"><input type="checkbox" name="agree" value="yes" id="agree" required> <span>I agree: ${esc(config.disclosure)} ${esc(config.refundNote)} See the <a href="${config.links.terms}">Terms</a>, <a href="${config.links.refund}">Refund and cancellation policy</a> and <a href="${config.links.privacy}">Privacy policy</a>.</span></label>
     <p><button id="start" type="submit" disabled>Join for $4.99 today</button></p>
     <p class="mut small" id="need">Join turns on after you fill in every field and check both boxes.</p>
   </form>
