@@ -1,7 +1,7 @@
 {
   "name": "instant-online-success",
   "version": "1.0.0",
-  "description": "Instant Online Success website builder (Cloud Run)",
+  "description": "INSTANT ONLINE SUCCESS website builder (Cloud Run)",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

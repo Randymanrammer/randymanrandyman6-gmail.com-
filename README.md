@@ -1,4 +1,4 @@
-# Instant Online Success - website builder
+# INSTANT ONLINE SUCCESS - website builder
 
 Node.js app for Google Cloud Run. Data in Firestore ("the Oracle" log lives in the `oracle` collection).
 All keys come from Google Cloud Secret Manager. None are in this repo.

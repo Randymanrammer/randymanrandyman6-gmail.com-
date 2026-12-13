@@ -1,4 +1,4 @@
-# Instant Online Success Platform v1 + Bots v1: paste into Antigravity
+# INSTANT ONLINE SUCCESS Platform v1 + Bots v1: paste into Antigravity
 
 The code is on GitHub: repo `Randymanrammer/randymanrandyman6-gmail.com-`, branch `ccr-f92c5f5e-sslrb1`, folder `platform-v1`.
 Google Cloud project `studio-6940633442-14aec`, region `us-west1`, Cloud Run service `instant-online-success-platform`.
@@ -20,9 +20,9 @@ When it says it is running, open http://localhost:8080 to see the site.
 ## STEP 2: Paste this into the Antigravity agent chat
 
 ```
-You are working on Instant Online Success Platform v1 + Bots v1, in the folder platform-v1
+You are working on INSTANT ONLINE SUCCESS Platform v1 + Bots v1, in the folder platform-v1
 (repo Randymanrammer/randymanrandyman6-gmail.com-, branch ccr-f92c5f5e-sslrb1).
-Owner: Randy Lee Edwards, Instant Online Success LLC. Owner login: randymanrandyman6@gmail.com, checked on the server.
+Owner: Randy Lee Edwards, INSTANT ONLINE SUCCESS LLC. Owner login: randymanrandyman6@gmail.com, checked on the server.
 Google Cloud project studio-6940633442-14aec, region us-west1, Cloud Run service instant-online-success-platform.
 
 Read platform-v1/CLAUDE.md first and follow every rule in it.

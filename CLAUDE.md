@@ -1,6 +1,6 @@
-# Instant Online Success - main site (success-domain.com)
+# INSTANT ONLINE SUCCESS - main site (success-domain.com)
 
-Owner: Randy Lee Edwards (no "Esq." anywhere, Randy 2026-12-13), Instant Online Success LLC. Owner/admin login: randymanrandyman6@gmail.com.
+Owner: Randy Lee Edwards (no "Esq." anywhere), INSTANT ONLINE SUCCESS LLC. Randy, 2026-12-13: the company name is always written in all capital letters, everywhere. Owner/admin login: randymanrandyman6@gmail.com.
 Google Cloud project: studio-3817082963-bb722. Cloud Run service: `instant-online-success` (us-central1).
 This is Randy's ONLY website (Randy, 2026-12-13). Everything in AI Studio is a builder project, not a website.
 The old us-west1 address only forwards here. Members' sites run inside this one.

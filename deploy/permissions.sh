@@ -26,7 +26,7 @@ SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 
 echo "Checking / creating service account: ${SA_EMAIL}..."
 if ! gcloud iam service-accounts describe "${SA_EMAIL}" >/dev/null 2>&1; then
-  gcloud iam service-accounts create "${SA_NAME}" --display-name="Instant Online Success app"
+  gcloud iam service-accounts create "${SA_NAME}" --display-name="INSTANT ONLINE SUCCESS app"
   sleep 10
 fi
 
