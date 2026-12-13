@@ -43,6 +43,8 @@ async function createSite(member, body, actor) {
     memberId: member.id, slug, details, published: false, archived: false, ownerPaused: false,
     createdAt: now, updatedAt: now, extraAtCreation: willBeExtra, templateChosen: !!body.template, doc, publishedDoc: null, assistant: false,
   });
+  // Refund Option B: creating the first site is when building starts.
+  if (!member.buildingStartedAt) await store.update('members', member.id, { buildingStartedAt: now });
   await addVersion(id, doc, 'Site created');
   await oracle(actor, 'site.created', { member: member.id, site: id, slug, extra: willBeExtra });
   if (willBeExtra) {

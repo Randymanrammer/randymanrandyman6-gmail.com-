@@ -14,9 +14,9 @@ const NAME = 'Instant Online Success (older address - gate)';
 const POLICY = new Set(['/privacy', '/terms', '/refund', '/refunds', '/cancel']);
 const ASSET = /^\/(assets|static|_next|build|images?|img|fonts?)\/|\.(js|mjs|css|map|png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|otf|json|txt)$/i;
 const STRIPE = /https?:\/\/(buy|checkout)\.stripe\.com\/[^\s"'<>)`\\]*/gi;
-// "We build, we do not host": hosting wording from the old site is reworded on the way through.
-const HOSTED = [[/\b(built|designed|made)\s+(and|&(amp;)?)\s+hosted\s+for\s+you\b/gi, '$1 for you'], [/\bhosted\s+for\s+you\b/gi, 'built for you'],
-  [/\bhosting\s+included\b/gi, 'publishing included'], [/\bwe\s+host\b/gi, 'we build']];
+// Randy hosts every member site (Randy, 2026-12-13: "Randy DOES host"), so hosting
+// wording from the old site now passes through unchanged. (Before 2026-12-13 it was reworded.)
+const HOSTED = [];
 const noHosting = (t) => HOSTED.reduce((x, [re, to]) => x.replace(re, to), t);
 const TEXT = /^(text\/|application\/(javascript|json|xml|xhtml|manifest))/i;
 

@@ -22,6 +22,19 @@ Stripe Checkout = `mode=subscription`, `$100/month` price with `trial_period_day
 `$4.99` price. Extra sites ($25/month) are never charged at signup. Amount due today = $4.99.
 Membership turns on ONLY from the signature-checked Stripe webhook (`/webhooks/stripe`), never from
 the success redirect. Cancel: Dashboard -> Membership -> Cancel membership.
+Hosting: Randy hosts every member site. The home page says "built and hosted for you" and
+"Hosting included" (Randy, 2026-12-13; this reverses the 2026-12-12 "we do not host" wording).
+No promise of income or results anywhere.
+Enrollment (`/#enroll`): the unchecked 18+ box is the first field; then email, date of birth (server re-checks 18+) and
+phone. Never ask for SSN, EIN or bank login. Before any charge the server blocks an email that is already a member, already
+paid, or has an open checkout (sends them back to that same checkout). An `enrollments` record (Firestore) is saved BEFORE
+Stripe Checkout; the session carries its id (`client_reference_id` + `metadata.enrollment`) and the signed webhook marks it paid.
+Refund Option B (Randy, 2026-12-13): the $4.99 is refundable only before building starts (= before the member creates their
+first site; stamped as `buildingStartedAt`), never after. Cancel before building (2 taps: Cancel membership -> Yes, cancel now)
+ends the Stripe subscription right away so the $100/month never starts, and QUEUES the $4.99 refund in the Owner Approval
+Queue; the money only moves when Randy taps Approve. After building, cancel ends at the period end and the server refuses a
+$4.99 refund request. "Cancel my plan" (footer and emails) = `/cancel` (sign in -> Dashboard -> Membership).
+`/status` never errors: a failed database read shows "Not reporting yet".
 
 ## Run
 ```

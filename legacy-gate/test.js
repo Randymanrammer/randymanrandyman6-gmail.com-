@@ -30,7 +30,7 @@ const check = (name, ok) => { results.push(!!ok); console.log(`${ok ? 'PASS' : '
   check('/privacy has no Stripe link left; points to main', !/stripe\.com/i.test(pt) && pt.includes(MAIN + '/'));
   const tt = await (await get('/terms')).text();
   check('/terms still served', tt.includes('Terms of Service'));
-  check('/terms: no hosting wording ("hosted for you" / "Hosting included") passes through', !/hosted for you|hosting included/i.test(tt) && tt.includes('built for you'));
+  check('/terms: hosting wording passes through unchanged (Randy hosts)', /built and hosted for you/.test(tt) && /Hosting included/.test(tt));
   const ref = await get('/refund');
   check('old site redirect to Stripe is not followed -> main', ref.status === 302 && ref.headers.get('location') === MAIN + '/');
   const js = await (await get('/assets/app.js')).text();

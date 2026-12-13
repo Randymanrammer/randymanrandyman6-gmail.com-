@@ -47,12 +47,20 @@ const config = {
   OPTIONAL_SETTINGS,
 };
 
+// Exact price terms, shown before checkout and on the Stripe pay button (Randy, 2026-12-13).
 config.disclosure =
-  '$4.99 to start, then $100 per month starting 30 days after sign-up, for up to 3 websites, plus $25 per month for each extra website. Cancel anytime.';
+  '$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.';
+// Randy hosts every member site (Randy, 2026-12-13: "Randy DOES host").
+config.hostingNote =
+  'Hosting included: we host every site you publish at your-site.success-domain.com or your own domain.';
+// Refund Option B (Randy, 2026-12-13).
+config.refundNote =
+  'The $4.99 is refundable only before you start building (before you create your first site), never after. Cancel before you start building and your plan ends right away, the $100.00/month never starts, and your $4.99 refund is sent for approval.';
+config.noGuarantee = 'We build and host websites. We do not promise any income, sales or results.';
 
-// Public business details, payment link and policy links (set by Randy, 2026-12-02).
-config.paymentLink = 'https://buy.stripe.com/fZu9AU6Jd1wS3tJgOseEo01';
-config.buyNote = "$4.99 to start, then $100 per month after 30 days. Cancel anytime. After you pay, we'll email you to get your website started.";
+// Public business details and policy links (set by Randy, 2026-12-02).
+// No bare payment link: every signup goes through the enrollment form at /#enroll.
+config.buyNote = "$4.99 today, then $100.00/month starting 30 days later. Hosting included. Cancel anytime online.";
 // Mailing address comes only from the BUSINESS_MAILING_ADDRESS secret (blank = not shown).
 Object.defineProperty(config, 'businessAddress', { enumerable: true, get: () => val('BUSINESS_MAILING_ADDRESS') });
 config.businessPhone = '702-526-1042';
@@ -62,7 +70,8 @@ config.links = {
   terms: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/terms',
   privacy: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/privacy',
   refund: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/refund',
-  cancel: 'mailto:randymanrandyman6@gmail.com?subject=Cancel%20my%20Instant%20Online%20Success%20plan',
+  // Cancel online: /cancel signs the member in and opens Dashboard -> Membership -> Cancel.
+  cancel: config.baseUrl + '/cancel',
 };
 
 module.exports = config;
