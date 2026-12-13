@@ -2,6 +2,8 @@
 
 Owner: Randy Edwards, Instant Online Success LLC. Owner/admin login: randymanrandyman6@gmail.com.
 Google Cloud project: studio-3817082963-bb722. Cloud Run service: `instant-online-success` (us-central1).
+This is Randy's ONLY website (Randy, 2026-12-13). Everything in AI Studio is a builder project, not a website.
+The old us-west1 address only forwards here. Members' sites run inside this one.
 
 ## What it does
 Website builder + hosting membership. People sign up online, build up to 3 business sites with a
