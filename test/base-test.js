@@ -20,7 +20,9 @@ const check = (name, ok, info = '') => { results.push(!!ok); console.log(`${ok ?
     const r = await fetch(base + p, { redirect: 'manual' });
     check(`${p} forwards to the published policy page`, r.status === 301 && /^https:\/\/instant-online-success-site-pifn4x2yia-uw\.a\.run\.app\/(privacy|terms|refund)$/.test(r.headers.get('location')));
   }
-  check('Home works with no Stripe key ("Not connected")', (await (await fetch(base + '/')).text()).includes('Not connected'));
+  const homeHtml = await (await fetch(base + '/')).text();
+  check('Home works with no Stripe key ("Not connected")', homeHtml.includes('Not connected'));
+  check('Home has no hosting wording ("hosted for you" / "Hosting included") and no bare Stripe link', !/hosted for you|hosting included/i.test(homeHtml) && !/(buy|checkout)\.stripe\.com/i.test(homeHtml));
   check('Owner console closed without owner Google sign-in', (await fetch(base + '/owner', { redirect: 'manual' })).status === 404);
   const a = await sendEmail({ to: 'x@example.com', subject: 'News', html: '<p>hi</p>', kind: 'newsletter', marketing: true });
   check('Marketing email without unsubscribe link is blocked', /blocked/.test(a.status), a.status);
