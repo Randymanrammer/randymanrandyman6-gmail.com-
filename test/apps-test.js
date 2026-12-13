@@ -4,7 +4,7 @@ delete process.env.CONNECTED_APP_URLS;
 const apps = require('../src/apps');
 const results = [];
 const check = (name, ok) => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); };
-check('Default list is the 2 apps Randy still has', apps.list().map((a) => a.host).join() === 'the-oracle-success-platform.ai.studio,success-platform.ai.studio');
+check('Default list is only Success Platform (Oracle is built in)', apps.list().map((a) => a.host).join() === 'success-platform.ai.studio');
 process.env.CONNECTED_APP_URLS = 'Builder=https://a.ai.studio, http://plain.example.com, https://b.run.app/x, https://a.ai.studio, junk';
 const l = apps.list();
 check('Named + plain https entries kept, http/junk/duplicates dropped', l.length === 2 && l[0].name === 'Builder' && l[1].url === 'https://b.run.app/x');

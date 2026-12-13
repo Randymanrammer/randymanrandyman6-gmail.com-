@@ -1,9 +1,9 @@
 // Connected apps: Randy's other apps (AI Studio builds, Cloud Run services) that this site links to.
 // Plain setting CONNECTED_APP_URLS = comma-separated https URLs (optional "Name=https://..." form).
 // Not secret. Shown on the owner console with a live up/down check (owner-only, server-side).
-// Only apps Randy still has (2026-12-13: the others were removed from AI Studio / Cloud Run on purpose).
+// Only apps Randy still has (2026-12-13: the others were removed from AI Studio / Cloud Run on purpose;
+// the Oracle is built into this site, src/oracle.js, so no separate Oracle app).
 const DEFAULT_APPS = [
-  { name: 'The Oracle Success Platform (AI Studio)', url: 'https://the-oracle-success-platform.ai.studio' },
   { name: 'Success Platform (AI Studio)', url: 'https://success-platform.ai.studio' },
 ];
 
