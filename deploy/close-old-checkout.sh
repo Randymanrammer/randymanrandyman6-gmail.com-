@@ -80,9 +80,10 @@ LOC=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$URL/" || true)
 chk "$([ "$LOC" = "302 $MAIN/" ] && echo 1)" "$URL/ -> main site ($LOC)"
 HOME_HTML=$(curl -sL "$URL/" || true)
 chk "$([ -n "$HOME_HTML" ] && ! grep -qiE "$PAY" <<<"$HOME_HTML" && echo 1)" "no Stripe payment link reachable from the old home page"
+chk "$([ -n "$HOME_HTML" ] && ! grep -qiE 'hosted for you|hosting included' <<<"$HOME_HTML" && echo 1)" "no hosting wording on the page the old address opens"
 for p in privacy terms refund; do
   C=$(curl -s -o /tmp/ios-$p.html -w '%{http_code}' "$URL/$p" || true)
-  chk "$([ "$C" = 200 ] && ! grep -qiE "$PAY" /tmp/ios-$p.html && echo 1)" "$URL/$p shows (HTTP $C), no Stripe payment link"
+  chk "$([ "$C" = 200 ] && ! grep -qiE "$PAY|hosted for you|hosting included" /tmp/ios-$p.html && echo 1)" "$URL/$p shows (HTTP $C), no Stripe payment link, no hosting wording"
 done
 PUB=$(curl -s -o /dev/null -w '%{http_code}' "$LURL/" || true)
 chk "$({ [ "$PUB" = 403 ] || [ "$PUB" = 401 ]; } && echo 1)" "private copy is not public (HTTP $PUB)"

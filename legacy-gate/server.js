@@ -14,6 +14,10 @@ const NAME = 'Instant Online Success (older address - gate)';
 const POLICY = new Set(['/privacy', '/terms', '/refund', '/refunds', '/cancel']);
 const ASSET = /^\/(assets|static|_next|build|images?|img|fonts?)\/|\.(js|mjs|css|map|png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|otf|json|txt)$/i;
 const STRIPE = /https?:\/\/(buy|checkout)\.stripe\.com\/[^\s"'<>)`\\]*/gi;
+// "We build, we do not host": hosting wording from the old site is reworded on the way through.
+const HOSTED = [[/\b(built|designed|made)\s+(and|&(amp;)?)\s+hosted\s+for\s+you\b/gi, '$1 for you'], [/\bhosted\s+for\s+you\b/gi, 'built for you'],
+  [/\bhosting\s+included\b/gi, 'publishing included'], [/\bwe\s+host\b/gi, 'we build']];
+const noHosting = (t) => HOSTED.reduce((x, [re, to]) => x.replace(re, to), t);
 const TEXT = /^(text\/|application\/(javascript|json|xml|xhtml|manifest))/i;
 
 function settings(env = process.env) {
@@ -59,7 +63,7 @@ function createGate(env = process.env) {
       }
       const type = up.headers.get('content-type') || 'application/octet-stream';
       let body = Buffer.from(await up.arrayBuffer());
-      if (TEXT.test(type)) body = Buffer.from(body.toString('utf8').replace(STRIPE, `${s.main}/`), 'utf8');
+      if (TEXT.test(type)) body = Buffer.from(noHosting(body.toString('utf8').replace(STRIPE, `${s.main}/`)), 'utf8');
       const extra = { 'x-legacy-gate': '1' };
       if (ASSET.test(path) && up.ok) extra['cache-control'] = 'public, max-age=300';
       res.writeHead(up.status, { 'content-type': type, 'cache-control': 'no-store', ...extra });
@@ -71,7 +75,7 @@ function createGate(env = process.env) {
   });
 }
 
-module.exports = { createGate, STRIPE };
+module.exports = { createGate, STRIPE, noHosting };
 if (require.main === module) {
   const port = Number(process.env.PORT) || 8080;
   createGate().listen(port, () => console.log(`${NAME} on ${port}; missing settings: ${['MAIN_URL', 'LEGACY_URL'].filter((k) => !process.env[k]).join(', ') || 'none'}`));

@@ -20,7 +20,7 @@ const features = [
   F('images', 'Photo upload with crop, resize and auto-compress', true),
   F('templates', '10 starter templates, brand kit, light and dark mode', true),
   F('a11y', 'Accessible and fast by default, checked on every publish', true),
-  F('hosting', 'Hosting included, with backup address success-domain.com/s/your-site', true),
+  F('hosting', 'Publish your site, with backup address success-domain.com/s/your-site', true),
   F('subdomain', 'Free address: your-site.success-domain.com', true, [], ['SUBDOMAINS_LIVE']),
   F('domains', 'Custom domains with step-by-step DNS help', true, [], ['LB_IP']),
   F('backups', 'Daily backups with one-tap restore', true),

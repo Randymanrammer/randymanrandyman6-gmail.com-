@@ -9,7 +9,7 @@ const check = (name, ok) => { results.push(!!ok); console.log(`${ok ? 'PASS' : '
   const old = http.createServer((req, res) => {
     const p = req.url.split('?')[0];
     if (p === '/privacy') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(`<h1>Privacy Policy</h1><a href="${BUY}">Get started</a><a href="/">Home</a>`); }
-    if (p === '/terms') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<h1>Terms of Service</h1>'); }
+    if (p === '/terms') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<h1>Terms of Service</h1><p>Your business online, built and hosted for you. Hosting included.</p>'); }
     if (p === '/refund') { res.writeHead(301, { location: BUY }); return res.end(); }
     if (p === '/assets/app.js') { res.writeHead(200, { 'content-type': 'application/javascript' }); return res.end(`const u="${BUY}?prefilled_email=a";`); }
     if (p === '/logo.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(Buffer.from([137, 80, 78, 71])); }
@@ -28,7 +28,9 @@ const check = (name, ok) => { results.push(!!ok); console.log(`${ok ? 'PASS' : '
   const priv = await get('/privacy'); const pt = await priv.text();
   check('/privacy still served (main site links to it)', priv.status === 200 && pt.includes('Privacy Policy'));
   check('/privacy has no Stripe link left; points to main', !/stripe\.com/i.test(pt) && pt.includes(MAIN + '/'));
-  check('/terms still served', (await (await get('/terms')).text()).includes('Terms of Service'));
+  const tt = await (await get('/terms')).text();
+  check('/terms still served', tt.includes('Terms of Service'));
+  check('/terms: no hosting wording ("hosted for you" / "Hosting included") passes through', !/hosted for you|hosting included/i.test(tt) && tt.includes('built for you'));
   const ref = await get('/refund');
   check('old site redirect to Stripe is not followed -> main', ref.status === 302 && ref.headers.get('location') === MAIN + '/');
   const js = await (await get('/assets/app.js')).text();

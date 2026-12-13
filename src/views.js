@@ -59,7 +59,7 @@ const buyButton = () => `<p><a class="btn" href="#enroll">Get started for $4.99<
 
 function home({ stripeConnected, user, ref }) {
   return page('Websites for your business', `
-<h1>Your business online, built and hosted for you.</h1>
+<h1>Your business online, built for you.</h1>
 <p class="mut">${esc(config.businessName)}</p>
 ${buyButton()}
 <div class="card" id="pricing">
