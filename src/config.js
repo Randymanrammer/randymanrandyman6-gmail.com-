@@ -19,8 +19,8 @@ function val(name) {
 }
 
 const config = {
-  businessName: 'Instant Online Success LLC',
-  brand: 'Instant Online Success',
+  businessName: 'INSTANT ONLINE SUCCESS LLC',
+  brand: 'INSTANT ONLINE SUCCESS',
   // Owner console lock. Only the Google account whose address hashes to this value is the owner.
   // Fixed in code on purpose: changing a setting can't hand the console to someone else.
   ownerEmailSha256: 'bd204da868f925fdc724ad76b0ba3cee681f17e3a7895dad9b2ead78d75d4b54',
@@ -28,7 +28,7 @@ const config = {
   ownerEmail: (process.env.OWNER_EMAIL || '').trim().toLowerCase(),
   domain: process.env.DOMAIN || 'success-domain.com',
   baseUrl: (process.env.BASE_URL || 'http://localhost:8080').replace(/\/$/, ''),
-  emailFrom: process.env.EMAIL_FROM || 'Instant Online Success <hello@success-domain.com>',
+  emailFrom: process.env.EMAIL_FROM || 'INSTANT ONLINE SUCCESS <hello@success-domain.com>',
   store: process.env.STORE || (process.env.K_SERVICE ? 'firestore' : 'memory'),
   port: Number(process.env.PORT || 8080),
   // Plan numbers (shown to members exactly as below)
@@ -65,7 +65,7 @@ config.buyNote = "$4.99 today, then $100.00/month starting 30 days later. Hostin
 Object.defineProperty(config, 'businessAddress', { enumerable: true, get: () => val('BUSINESS_MAILING_ADDRESS') });
 config.businessPhone = '702-526-1042';
 config.contactEmail = 'randymanrandyman6@gmail.com';
-config.description = 'Instant Online Success builds and hosts websites for small businesses: build up to 3 sites with a chat builder and live preview, publish them, and manage them online.';
+config.description = 'INSTANT ONLINE SUCCESS builds and hosts websites for small businesses: build up to 3 sites with a chat builder and live preview, publish them, and manage them online.';
 config.links = {
   terms: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/terms',
   privacy: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/privacy',

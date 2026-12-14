@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instant Online Success - one Cloud Shell run (v3, Nov 29 2026)
+# INSTANT ONLINE SUCCESS - one Cloud Shell run (v3, Nov 29 2026)
 # Run it in Cloud Shell with (the " #" at the end makes anything a phone adds to the paste harmless):
 #   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/one-paste.sh?ref=ccr-c2860558-hloo52") #
 # (Works while the repo is public or private: the first part signs GitHub in once, the second downloads this script.)

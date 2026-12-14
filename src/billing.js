@@ -73,8 +73,8 @@ async function loadPrices() {
     });
   }
   return {
-    signup: await ensure('signup', 'Instant Online Success membership signup'),
-    plan: await ensure('plan', 'Instant Online Success plan (up to 3 sites built and hosted)'),
+    signup: await ensure('signup', 'INSTANT ONLINE SUCCESS membership signup'),
+    plan: await ensure('plan', 'INSTANT ONLINE SUCCESS plan (up to 3 sites built and hosted)'),
     extra: await ensure('extra', 'Extra site (4th and up)'),
   };
 }
@@ -413,7 +413,7 @@ async function portalUrl(member) {
     const mine = existing.data.find((c) => c.metadata?.app === 'ios');
     _portalConfig = mine || await s.billingPortal.configurations.create({
       metadata: { app: 'ios' },
-      business_profile: { headline: 'Instant Online Success - billing' },
+      business_profile: { headline: 'INSTANT ONLINE SUCCESS - billing' },
       features: {
         payment_method_update: { enabled: true },
         invoice_history: { enabled: true },

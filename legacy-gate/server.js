@@ -10,7 +10,7 @@
 // No dependencies, no keys. Settings (plain env vars): MAIN_URL, LEGACY_URL, LEGACY_AUTH=1.
 const http = require('http');
 
-const NAME = 'Instant Online Success (older address - gate)';
+const NAME = 'INSTANT ONLINE SUCCESS (older address - gate)';
 const POLICY = new Set(['/privacy', '/terms', '/refund', '/refunds', '/cancel']);
 const ASSET = /^\/(assets|static|_next|build|images?|img|fonts?)\/|\.(js|mjs|css|map|png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|otf|json|txt)$/i;
 const STRIPE = /https?:\/\/(buy|checkout)\.stripe\.com\/[^\s"'<>)`\\]*/gi;

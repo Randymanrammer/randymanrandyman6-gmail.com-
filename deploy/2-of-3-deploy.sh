@@ -2,7 +2,7 @@
 set -e
 P=$(gcloud config get-value project 2>/dev/null); R=us-central1; S=instant-online-success; SA=ios-app@$P.iam.gserviceaccount.com; B=${DEPLOY_BRANCH:-ccr-c2860558-hloo52}
 OWNER=$(gcloud config get-value account 2>/dev/null | tr 'A-Z' 'a-z')  # owner alerts go to the Google account running this script
-gcloud iam service-accounts describe $SA >/dev/null 2>&1 || gcloud iam service-accounts create ios-app --display-name="Instant Online Success app"
+gcloud iam service-accounts describe $SA >/dev/null 2>&1 || gcloud iam service-accounts create ios-app --display-name="INSTANT ONLINE SUCCESS app"
 for ROLE in roles/secretmanager.secretAccessor roles/datastore.user roles/certificatemanager.editor; do gcloud projects add-iam-policy-binding $P --member=serviceAccount:$SA --role=$ROLE --condition=None >/dev/null; done
 # GitHub sign-in for private repos: does nothing if the repo can already be read; otherwise signs in once with
 # the GitHub CLI (built into Cloud Shell) and lets git use that sign-in. Stores nothing in this repo.
@@ -32,7 +32,7 @@ if [[ $SK == sk_test_* || $SK == rk_test_* || $SK == sk_live_* || $SK == rk_live
   if [ "$HAS" = True ] && [ "$WH" != not-set ]; then echo "Stripe webhook already connected"
   elif [ "$HAS" = True ]; then echo "Stripe webhook exists but its signing secret isn't saved: in Stripe, open Developers > Webhooks > this site's endpoint > Reveal signing secret, then run: read -rsp 'whsec: ' V; printf %s \"\$V\" | gcloud secrets versions add STRIPE_WEBHOOK_SECRET --data-file=-; V="
   else
-    W=$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" -d url="$URL/webhooks/stripe" -d description="Instant Online Success" \
+    W=$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" -d url="$URL/webhooks/stripe" -d description="INSTANT ONLINE SUCCESS" \
       -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=customer.subscription.created" -d "enabled_events[]=customer.subscription.updated" \
       -d "enabled_events[]=customer.subscription.deleted" -d "enabled_events[]=invoice.paid" -d "enabled_events[]=invoice.payment_failed" \
       | python3 -c 'import sys,json;print(json.load(sys.stdin).get("secret",""))')
