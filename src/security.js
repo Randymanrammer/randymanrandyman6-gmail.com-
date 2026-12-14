@@ -13,7 +13,16 @@ function allow(key, max, windowMs) {
   if (buckets.size > 50000) for (const [k, v] of buckets) if (now > v.reset) buckets.delete(k);
   return b.n <= max;
 }
-const ip = (req) => String(req.ip || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+// The visitor's real address. Anyone can put fake addresses at the START of
+// X-Forwarded-For; Google's front end and load balancer ADD the real ones at
+// the end. So read from the right, skipping the load balancer's own address
+// (LB_IP), and never trust the leftmost entry.
+function ip(req) {
+  const parts = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const lb = (process.env.LB_IP || '').trim();
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i] !== lb) return parts[i];
+  return String(req.socket?.remoteAddress || req.ip || '');
+}
 
 function rateLimit(name, max, windowMs) {
   return (req, res, next) => {

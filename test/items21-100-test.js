@@ -433,6 +433,10 @@ const jwt = (payload, key = privateKey, kid = KID) => {
   for (let i = 0; i < 6; i++) rl.push((await request('POST', '/login', { form: { email: 'x@example.com' }, headers: { 'x-forwarded-for': '10.0.1.1' } })).status);
   check(73, 'Login rate limit', rl[5] === 429, rl.join(','));
   rl = [];
+  // A fake address put in front can't reset the limit: the real one (added at the end) is counted.
+  for (let i = 0; i < 6; i++) rl.push((await request('POST', '/login', { form: { email: 'x@example.com' }, headers: { 'x-forwarded-for': `203.0.113.${i}, 10.0.1.2` } })).status);
+  check(73, 'Login rate limit cannot be dodged with fake addresses', rl[5] === 429, rl.join(','));
+  rl = [];
   for (let i = 0; i < 7; i++) rl.push((await request('GET', i % 2 ? '/wp-login.php' : '/.env', { headers: { 'x-forwarded-for': '10.0.2.2' } })).status);
   const afterBan = await request('GET', '/', { headers: { 'x-forwarded-for': '10.0.2.2' } });
   const sqli = await request('GET', '/?q=1%27%20union%20select%20password', { headers: { 'x-forwarded-for': '10.0.2.3' } });
