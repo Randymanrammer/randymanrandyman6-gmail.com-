@@ -88,7 +88,7 @@ ${buyButton()}
 const age=(v)=>{const m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(v);if(!m)return -1;const t=new Date(),y=+m[1],mo=+m[2],d=+m[3];let a=t.getFullYear()-y;if(t.getMonth()+1<mo||(t.getMonth()+1===mo&&t.getDate()<d))a--;return a};
 const u=()=>{const miss=[];if(!$('email').checkValidity()||!$('email').value)miss.push('email');const a=age($('dob').value);if(a<18||a>120)miss.push(a>=0&&a<18?'18 or older (date of birth)':'date of birth');const p=$('phone').value.replace(/\\D/g,'');if(p.length<10||p.length>15)miss.push('phone');if(!$('adult').checked)miss.push('18+ box');if(!$('agree').checked)miss.push('"I agree" box');b.disabled=miss.length>0;n.textContent=miss.length?'Still needed: '+miss.join(', ')+'.':'Ready. You pay $4.99 today on the next page.'};
 ['email','dob','phone','adult','agree'].forEach((i)=>{$(i).addEventListener('input',u);$(i).addEventListener('change',u)});u()})()</script>`
-    : '<p class="mut">Enrollment and payments: <span class="warn">Not connected</span> (Coming soon). Nothing can be charged until payments are connected.</p>'}
+    : '<p class="mut">Enrollment and payments: <span class="warn">Not connected</span> (Coming soon). Nothing can be charged until payments are connected.</p><p class="small">When enrollment opens you will need: to be 18 or older (an unchecked "I am 18 or older" box, and we check your date of birth), an email, and a phone number. We never ask for an SSN, EIN or bank login.</p>'}
 </div>
 <div class="card">${featureList()}</div>`, { user });
 }
