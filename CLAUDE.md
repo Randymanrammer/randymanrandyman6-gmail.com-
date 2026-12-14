@@ -93,4 +93,6 @@ feature say "Not connected"; `/api/health` lists missing key NAMES (never values
 - Money in is fine. Refunds, payouts, transfers, anything moving money out: do not build automatic paths; leave them for Randy's OK.
 - Don't ask questions. Collect anything that needs Randy under "ONLY RANDY CAN DO".
 - Anything needing Google Cloud (secrets, redeploys): don't run it; list the exact secret names and commands.
+- Scripts (Randy, 2026-12-14): Randy runs only scripts Claude wrote. Any script from another AI or coder (Muse, Copilot,
+  AI Studio, etc.) comes to Claude first; Claude checks it against these rules and rewrites it before Randy runs it.
 - Build on existing open-PR work. Never undo it. Don't merge or open PRs without the coordinator.
