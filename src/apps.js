@@ -5,6 +5,8 @@
 // the Oracle is built into this site, src/oracle.js, so no separate Oracle app).
 const DEFAULT_APPS = [
   { name: 'Success Platform (AI Studio)', url: 'https://success-platform.ai.studio' },
+  // Randy, 2026-12-15: the builder project in AI Studio. Watched here only; its features now live in this site.
+  { name: 'Builder project (AI Studio)', url: 'https://instant-online-success-builder.ai.studio' },
 ];
 
 function parse(raw) {
