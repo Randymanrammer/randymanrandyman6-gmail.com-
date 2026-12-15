@@ -270,6 +270,16 @@ select{padding:10px;border-radius:9px;border:1px solid var(--line);background:va
     }
   }));
 
+  // ---------- Download my site: ZIP with PWA files (from the AI Studio builder, moved here 2026-12-15) ----------
+  app.get('/sites/:id/download.zip', ...M, wrap(async (req, res) => {
+    const s = await owned(req);
+    const buf = await require('../github').exportZip(s, s.publishedDoc || s.doc);
+    await oracle(req.user.email, 'site.exported.zip', { site: s.id, bytes: buf.length });
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', `attachment; filename="${s.slug}.zip"`);
+    res.type('application/zip').send(buf);
+  }));
+
   // ---------- Item 34: template gallery with live demos labeled "Sample" ----------
   app.get('/templates', wrap(async (req, res) => {
     const all = await templates.allTemplates();

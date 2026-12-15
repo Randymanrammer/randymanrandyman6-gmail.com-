@@ -39,6 +39,54 @@ async function exportFiles(site, doc) {
   return files;
 }
 
+// "Download my site": the same static copy as a ZIP, ready for any host, plus
+// PWA files (manifest, offline service worker, icon), sitemap.xml, robots.txt and 404.html.
+// Forms keep sending to the member's hosted address so leads still reach their dashboard.
+async function exportZip(site, doc) {
+  const template = await templates.getTemplate(doc.template);
+  const live = site.published ? (process.env.SUBDOMAINS_LIVE === 'yes' ? `https://${site.slug}.${config.domain}/` : `${config.baseUrl}/s/${site.slug}/`) : '';
+  const name = site.details?.businessName || site.slug;
+  const colors = render.themeColors(template, doc.theme).light;
+  const pages = doc.pages.map((p) => p.slug);
+  const head = `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${colors.acc}"><link rel="icon" href="/icon.svg" type="image/svg+xml">`;
+  const tail = `<script>document.querySelectorAll('input[name=ts]').forEach(function(i){i.value=Date.now()});if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});</script>`;
+  const fix = (html) => html.replace('</head>', head + '</head>').replace('</body>', tail + '</body>')
+    .replace(/action="\/f"/g, `action="${live ? live + 'f' : '/f'}"`);
+  const files = (await exportFiles(site, doc)).map((f) => (f.path.endsWith('.html') ? { ...f, content: Buffer.from(fix(f.content.toString())) } : f));
+  const opts = { base: '/', template, canonicalBase: '' };
+  files.push({ path: '404.html', content: Buffer.from(fix(render.notFoundPage(site, doc, opts))) });
+  if (doc.pages.some((p) => p.sections.some((x) => x.type === 'form'))) files.push({ path: 'privacy/index.html', content: Buffer.from(fix(render.privacyPage(site, doc, opts))) });
+  const letter = String(name).trim().charAt(0).toUpperCase().replace(/[^A-Z0-9]/, '') || 'S';
+  files.push({ path: 'icon.svg', content: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="${colors.acc}"/><text x="256" y="340" font-family="system-ui,sans-serif" font-size="260" font-weight="700" text-anchor="middle" fill="${colors.accfg}">${letter}</text></svg>`) });
+  files.push({ path: 'manifest.webmanifest', content: Buffer.from(JSON.stringify({
+    name, short_name: String(name).slice(0, 12), start_url: '/', scope: '/', display: 'standalone',
+    background_color: colors.bg, theme_color: colors.acc,
+    icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+  }, null, 1)) });
+  const cacheList = ['/', ...pages.filter(Boolean).map((x) => `/${x}/`), '/404.html', '/icon.svg', '/manifest.webmanifest'];
+  files.push({ path: 'sw.js', content: Buffer.from(`// Offline copy of this site (keeps working with no signal).
+const C='site-v${Date.now()}';const PAGES=${JSON.stringify(cacheList)};
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(PAGES)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+e.respondWith(fetch(e.request).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match('/404.html'))))});
+`) });
+  const siteUrl = live || 'https://YOUR-DOMAIN/';
+  files.push({ path: 'robots.txt', content: Buffer.from(`User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`) });
+  files.push({ path: 'sitemap.xml', content: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${doc.pages.filter((p) => (p.meta?.robots || 'index').startsWith('index')).map((p) => `<url><loc>${siteUrl}${p.slug ? p.slug + '/' : ''}</loc></url>`).join('\n')}\n</urlset>\n`) });
+  const readme = files.find((f) => f.path === 'README.md');
+  readme.content = Buffer.from(`# ${name}
+
+Downloaded from ${config.brand}. This is your site as plain HTML: you own these files.
+
+- Open index.html to look at it, or upload this whole folder to any web host.
+- It installs like an app on phones (manifest.webmanifest + sw.js) and keeps working offline.
+- ${live ? `Contact forms still send to ${live}f, so new leads keep showing up in your dashboard while your membership is active.` : 'Publish your site first if you want the contact forms to send leads to your dashboard.'}
+- If you host it on your own domain, change YOUR-DOMAIN in sitemap.xml and robots.txt${live ? ' (they point to your current address now)' : ''}.
+`);
+  return require('./zip').zip(files);
+}
+
 async function putFiles(token, repo, files, message) {
   for (const f of files) {
     const path = `/repos/${repo}/contents/${f.path.split('/').map(encodeURIComponent).join('/')}`;
@@ -75,4 +123,4 @@ async function recordBuild(site, doc) {
   return { saved: true };
 }
 
-module.exports = { exportFiles, exportToMember, recordBuild, RECORDS_REPO };
+module.exports = { exportZip, exportFiles, exportToMember, recordBuild, RECORDS_REPO };

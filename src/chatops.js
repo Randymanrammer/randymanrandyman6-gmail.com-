@@ -88,6 +88,13 @@ function apply(doc, op, ctx) {
       s.data[op.field] = String(op.value || '');
       return `Updated ${op.type || 'hero'} ${op.field}.`;
     }
+    case 'chat_link': {
+      const name = { whatsapp: 'WhatsApp', messenger: 'Messenger', x: 'X' }[op.app];
+      if (!name) return null;
+      doc.settings.chat = docs.cleanChat({ ...(doc.settings.chat || {}), [op.app]: op.value || '' });
+      if (!op.value) return `Removed the ${name} chat button.`;
+      return doc.settings.chat[op.app] ? `Added a "${name}" chat button to every page.` : { whatsapp: "That doesn't look like a WhatsApp number. Include the country code, like +1 555 123 4567.", messenger: "That doesn't look like a Messenger page name (letters, numbers and dots).", x: "That doesn't look like an X handle (up to 15 letters, numbers or _)." }[op.app];
+    }
     case 'mode': doc.theme.mode = op.mode; return `Site color mode: ${op.mode}.`;
     case 'template': doc.template = op.id; return `Switched to the ${op.name} template. Your content stayed the same.`;
     case 'accent': {
@@ -111,6 +118,8 @@ const HELP = `Things you can say:
 • add faq Do you deliver? Yes, within 10 miles.
 • add real review Maria | Google review | Great service!
 • change heading to ... · change tagline to ...
+• whatsapp +1 555 123 4567 · messenger yourpage · x @yourhandle (chat buttons)
+• remove whatsapp · remove messenger · remove x
 • use template salon · dark mode · light mode · accent #0055aa
 Tap any text in the preview to edit it. Tap an image to change it.`;
 
@@ -127,6 +136,11 @@ function parse(msg, ctx) {
   if ((r = m.match(/^add real review (.+?)\s*\|\s*(.+?)\s*\|\s*(.+)$/i))) return [{ op: 'add_item', type: 'reviews', attestedReal: true, item: { name: r[1], source: r[2], text: r[3] } }];
   if (/^add review/i.test(m)) return [{ op: 'add_item', type: 'reviews', attestedReal: false }];
   if ((r = m.match(/^(?:change|set) (heading|title|tagline) to (.+)$/i))) return [{ op: 'set_text', type: 'hero', field: r[1].toLowerCase() === 'tagline' ? 'text' : 'heading', value: r[2] }];
+  if ((r = m.match(/^(?:add |set )?(whatsapp|messenger|x|twitter)(?: button| chat)?(?: to| is|:)?\s+(\S.*)$/i)) && !/^(button|chat)$/i.test(r[2])) {
+    const app = r[1].toLowerCase() === 'twitter' ? 'x' : r[1].toLowerCase();
+    return [{ op: 'chat_link', app, value: r[2].trim() }];
+  }
+  if ((r = m.match(/^remove (whatsapp|messenger|x|twitter)(?: button| chat)?$/i))) return [{ op: 'chat_link', app: r[1].toLowerCase() === 'twitter' ? 'x' : r[1].toLowerCase(), value: '' }];
   if ((r = m.match(/^(dark|light|auto) mode$/i))) return [{ op: 'mode', mode: r[1].toLowerCase() }];
   if ((r = m.match(/^accent (#[0-9a-f]{6})$/i))) return [{ op: 'accent', color: r[1].toLowerCase() }];
   if ((r = m.match(/^(?:use|switch to) (?:the )?(.+?) template$|^use template (.+)$/i))) {

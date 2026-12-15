@@ -38,7 +38,8 @@ async function createSite(member, body, actor) {
   // Reserve the address atomically so two people can't grab the same one at once.
   if (!(await store.claim('slugs', slug, { memberId: member.id, at: now }))) throw Object.assign(new Error(`"${slug}" is taken. Try another site name.`), { status: 409 });
   const template = await templates.getTemplate(String(body.template || 'advisory'));
-  const doc = docs.buildDoc(details, template);
+  const doc = docs.buildDoc(details, template, body.buildType === 'landing' ? 'landing' : 'multi');
+  doc.settings.chat = docs.cleanChat({ whatsapp: body.whatsapp, messenger: body.messenger, x: body.xHandle });
   const id = await store.add('sites', {
     memberId: member.id, slug, details, published: false, archived: false, ownerPaused: false,
     createdAt: now, updatedAt: now, extraAtCreation: willBeExtra, templateChosen: !!body.template, doc, publishedDoc: null, assistant: false,

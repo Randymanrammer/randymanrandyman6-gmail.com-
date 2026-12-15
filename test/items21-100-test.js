@@ -292,6 +292,29 @@ const jwt = (payload, key = privateKey, kid = KID) => {
   r = await request('POST', `/sites/${site.id}/export/github`, { form: { repo: 'my-bakery-site' }, cookie: ca });
   check(30, 'Export site code to member GitHub (private repo + files)', r.status === 200 && got.github.some((g) => g.method === 'POST' && g.path === '/user/repos' && g.body.private) && got.github.some((g) => g.method === 'PUT' && g.path === '/repos/memberuser/my-bakery-site/contents/index.html' && g.auth === 'Bearer ghp_memberToken1234567890abcdef'));
 
+  // ===== Moved in from the AI Studio builder (2026-12-15): ZIP + PWA download, chat buttons, landing page =====
+  r = await request('GET', `/sites/${site.id}/download.zip`, { cookie: ca });
+  const unzip = (b) => { const out = {}; let o = 0; while (b.readUInt32LE(o) === 0x04034b50) { const crc = b.readUInt32LE(o + 14), n = b.readUInt32LE(o + 18), nl = b.readUInt16LE(o + 26), el = b.readUInt16LE(o + 28); const name = b.slice(o + 30, o + 30 + nl).toString(); const data = b.slice(o + 30 + nl + el, o + 30 + nl + el + n); out[name] = { data, crcOk: (zlib.crc32(data) >>> 0) === crc }; o += 30 + nl + el + n; } return out; };
+  const z = r.status === 200 ? unzip(r.buf) : {};
+  check('zip', 'Download ZIP: a real zip with every page', r.status === 200 && r.headers['content-type'].includes('application/zip') && z['index.html'] && z['about/index.html'] && z['contact/index.html'] && Object.values(z).every((f) => f.crcOk), Object.keys(z).join(','));
+  check('zip', 'ZIP has PWA files (manifest, service worker, icon) wired into every page', z['manifest.webmanifest'] && JSON.parse(z['manifest.webmanifest'].data).display === 'standalone' && z['sw.js'] && z['icon.svg'] && z['index.html'].data.toString().includes('rel="manifest"') && z['index.html'].data.toString().includes("serviceWorker.register('/sw.js')"));
+  check('zip', 'ZIP has sitemap.xml, robots.txt, 404 and privacy pages', z['sitemap.xml']?.data.toString().includes('/s/test-bakery/about/') && z['robots.txt']?.data.toString().includes('Sitemap:') && z['404.html'] && z['privacy/index.html']);
+  check('zip', 'Forms in the ZIP still send leads to the hosted site', z['contact/index.html'].data.toString().includes(`action="${base}/s/test-bakery/f"`));
+  check('zip', 'Only the owner of the site can download it', (await request('GET', `/sites/${site.id}/download.zip`, { cookie: cb })).status === 404 && (await request('GET', `/sites/${site.id}/download.zip`)).status !== 200);
+  const chatops = require('../src/chatops');
+  const cdoc = structuredClone(site.doc);
+  const said = [chatops.parse('whatsapp +1 555 010 0100', {}), chatops.parse('messenger testbakery', {}), chatops.parse('x @testbakery', {})].flat().map((o) => chatops.apply(cdoc, o, { page: cdoc.pages[0], details: site.details }));
+  const chtml = render.renderPage(site, docs.clean(cdoc), cdoc.pages[0], { base: '/', template: await templates.getTemplate(cdoc.template) });
+  check('chat', 'Chat buttons: WhatsApp, Messenger and X from the member\'s own handles', said.every((x) => /^Added/.test(x)) && chtml.includes('href="https://wa.me/15550100100"') && chtml.includes('href="https://m.me/testbakery"') && chtml.includes('href="https://x.com/testbakery"'), said.join(' | '));
+  check('chat', 'Bad handles are refused, not shown', !docs.cleanChat({ whatsapp: '12', messenger: 'a b<script>', x: 'way_too_long_handle_here' }).whatsapp && !docs.cleanChat({ messenger: 'a b<script>' }).messenger && !docs.cleanChat({ x: 'way_too_long_handle_here' }).x);
+  const LM = await mkMember('lena@example.com');
+  r = await request('POST', '/sites', { form: { ...input, siteName: 'carol-landing', businessName: 'Carol Landing', buildType: 'landing', whatsapp: '+44 20 7946 0000', xHandle: '@carolco' }, cookie: cookieFor(LM.email) });
+  const land = (await store.where('sites', 'slug', 'carol-landing'))[0];
+  const lt = land ? land.doc.pages[0].sections.map((x) => x.type) : [];
+  check('landing', 'Landing page: one page holding the real details (about, services, menu, FAQ, contact, booking form)', r.status === 303 && land.doc.pages.length === 1 && ['hero', 'about', 'services', 'menu', 'faq', 'contact', 'form'].every((t) => lt.includes(t)) && land.doc.pages[0].sections.find((x) => x.type === 'form').data.kind === 'booking', lt.join(','));
+  check('landing', 'Signup form chat fields saved on the new site', land.doc.settings.chat.whatsapp === '442079460000' && land.doc.settings.chat.x === 'carolco' && land.doc.settings.chat.messenger === '');
+  check('landing', 'Landing hero button jumps to the contact part of the same page', /^#s[0-9a-f]{8}$/.test(land.doc.pages[0].sections.find((x) => x.type === 'hero').data.button.href));
+
   // ===== 31-40 templates =====
   const all = await templates.allTemplates();
   check(31, '10 starter templates', templates.BUILT_IN.length === 10 && ['bakery', 'dental', 'freight', 'detailing', 'advisory', 'salon', 'home', 'realestate', 'fitness', 'retail'].every((id) => all.some((t) => t.id === id)));

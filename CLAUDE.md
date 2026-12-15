@@ -9,6 +9,12 @@ The old us-west1 address only forwards here. Members' sites run inside this one.
 Website builder + hosting membership. People sign up online, build up to 3 business sites with a
 chat + live-preview builder, publish them at `[site].success-domain.com` (backup address
 `success-domain.com/s/[site]`) or their own domain, and manage billing/cancel from their dashboard.
+Moved in from the AI Studio builder (Randy, 2026-12-15): members pick "Multi-page website" or "Landing page
+(one page)" when they create a site; WhatsApp / Messenger / X click-to-chat buttons (from their own number/handles,
+set on the create form or in the builder chat: "whatsapp +1 555...", "messenger page", "x @handle"); and
+Dashboard -> Download ZIP (`/sites/[id]/download.zip`: plain HTML they own + PWA manifest, offline service worker,
+icon, sitemap.xml, robots.txt, 404, privacy; forms still post leads to the hosted address). The AI Studio project
+needs no keys; every key stays in Secret Manager for this site only.
 Includes AI helpers (Gemini), leads inbox, bots (uptime, backups, security), the Governor content
 check, the Oracle log (Firestore `oracle` collection) and an owner console at `/owner`.
 
@@ -69,7 +75,7 @@ The automatic test payment (`npm run test:item20`) only ever runs with a TEST ke
 ## Keys (names only - values live in Secret Manager)
 Secrets: `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`,
 `RESEND_API_KEY`, `GITHUB_TOKEN`, `CRON_SECRET`, `TOKEN_ENCRYPTION_KEY`, `BUSINESS_MAILING_ADDRESS`, `BOT_SHARED_KEY`.
-Connected apps: plain setting `CONNECTED_APP_URLS` (comma-separated https links, optional `Name=https://...`); blank = Success Platform at `https://success-platform.ai.studio`
+Connected apps: plain setting `CONNECTED_APP_URLS` (comma-separated https links, optional `Name=https://...`); blank = Success Platform at `https://success-platform.ai.studio` + the AI Studio builder project `https://instant-online-success-builder.ai.studio` (added 2026-12-15, owner console only)
 (the rest were removed on purpose on 2026-12-13; the Oracle is built into this site, so no separate Oracle app). Owner console -> Connected apps shows each one live (up/down).
 Optional Stripe price IDs: `STRIPE_PRICE_SIGNUP`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_EXTRA_SITE` (refused if
 they don't match $4.99 / $100 / $25). Plain settings: see `.env.example`. A missing key only makes its

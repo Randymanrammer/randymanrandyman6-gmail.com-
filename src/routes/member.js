@@ -67,7 +67,7 @@ async function dashboardExtras(req) {
 }
 
 function siteLinks(s) {
-  return `<a href="/sites/${s.id}/builder">Open builder</a> · <a href="/sites/${s.id}/stats">Stats</a> · <a href="/sites/${s.id}/domain">Domain</a> · <a href="/sites/${s.id}/backups">Backups</a>`;
+  return `<a href="/sites/${s.id}/builder">Open builder</a> · <a href="/sites/${s.id}/stats">Stats</a> · <a href="/sites/${s.id}/domain">Domain</a> · <a href="/sites/${s.id}/backups">Backups</a> · <a href="/sites/${s.id}/download.zip">Download ZIP</a>`;
 }
 
 function mount(app, { needMember, wrap }) {
