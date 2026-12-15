@@ -32,30 +32,47 @@ if [ "$BILL" = "True" ]; then echo "Billing is on."; else
   exit 1; fi
 gcloud services enable secretmanager.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firestore.googleapis.com cloudscheduler.googleapis.com --quiet || { echo "STOP: Google Cloud wouldn't turn on the services the site needs."; exit 1; }
 # The site keeps members in the project's "(default)" Firestore database. Without it, signups can't be saved.
-dbtype(){ gcloud firestore databases describe --database="(default)" --format='value(type)' 2>/dev/null; }
-T=$(dbtype); ERR=""; WHY=""
-if [ -z "$T" ]; then
-  # A just-turned-on database service can take a minute; a Firebase project may already have a fixed location.
-  AL=$(gcloud app describe --format='value(locationId)' 2>/dev/null)
+# The site's database is "(default)" in this project, or, when this project is full (AI Studio made
+# many "ai-studio-..." databases; Google allows only so many), "(default)" in its own data project.
+# Nothing is ever deleted.
+DP=$(gcloud run services describe instant-online-success --region us-central1 --format=json 2>/dev/null | grep -A1 '"FIRESTORE_PROJECT_ID"' | grep -o '"value": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')
+DP=${DP:-$P}
+dbtype(){ gcloud firestore databases describe --database="(default)" --project="$1" --format='value(type)' 2>/dev/null; }
+mkdb(){ # $1 = project. Tries the usual locations, 3 rounds. Sets WHY on failure.
+  local L TRY ERR M
   for TRY in 1 2 3; do
-    for L in $AL nam5 us-central1 us-east1; do
-      ERR=$(gcloud firestore databases create --database="(default)" --location="$L" --type=firestore-native --quiet 2>&1) && { echo "Database created ($L)."; break 2; }
-      case "$ERR" in *ALREADY_EXISTS*|*"already exists"*) break 2;; esac
+    for L in $(gcloud app describe --project="$1" --format='value(locationId)' 2>/dev/null) nam5 us-central1 us-east1; do
+      ERR=$(gcloud firestore databases create --database="(default)" --project="$1" --location="$L" --type=firestore-native --quiet 2>&1) && { echo "Database created ($1, $L)."; return 0; }
+      case "$ERR" in *ALREADY_EXISTS*|*"already exists"*) return 0;; *"maximum number of databases"*) WHY="FULL"; return 1;; esac
       M=$(printf '%s\n' "$ERR" | grep -oE '"message": *"[^"]*"|ERROR: .*' | head -2 | tr '\n' ' ')
       case "$WHY" in *"$L:"*) ;; *) WHY="$WHY$L: ${M:-$(printf '%s' "$ERR" | tr '\n' ' ' | cut -c1-200)}
 ";; esac
     done
-    T=$(dbtype); [ -n "$T" ] && break
+    [ -n "$(dbtype "$1")" ] && return 0
     echo "Database not ready yet, trying again in 20 seconds ($TRY of 3)..."; sleep 20
   done
-  T=$(dbtype)
+  return 1; }
+WHY=""; T=$(dbtype "$DP")
+if [ -z "$T" ] && [ "$DP" = "$P" ]; then mkdb "$P"; T=$(dbtype "$P"); fi
+if [ -z "$T" ] && [ "$WHY" = "FULL" ]; then
+  DP=ios-data-3817082963; WHY=""
+  echo "This project already has the most databases Google allows (made by AI Studio). Nothing will be deleted:"
+  echo "the site gets its own data project, $DP, linked to the same billing account."
+  if ! gcloud projects describe "$DP" >/dev/null 2>&1; then
+    gcloud projects create "$DP" --name="IOS site data" --quiet >/dev/null 2>&1 || { echo "STOP: Google Cloud wouldn't create the data project $DP. Nothing was saved. Send Claude a screenshot."; exit 1; }
+    echo "Created project $DP."
+  fi
+  BA=$(gcloud billing projects describe "$P" --format='value(billingAccountName)' 2>/dev/null)
+  [ "$(gcloud billing projects describe "$DP" --format='value(billingEnabled)' 2>/dev/null)" = "True" ] || \
+    gcloud billing projects link "$DP" --billing-account="${BA#billingAccounts/}" --quiet >/dev/null 2>&1 || { echo "STOP: couldn't link billing to $DP. Nothing was saved. Send Claude a screenshot."; exit 1; }
+  gcloud services enable firestore.googleapis.com --project="$DP" --quiet || { echo "STOP: couldn't turn on the database service in $DP."; exit 1; }
+  T=$(dbtype "$DP"); [ -z "$T" ] && { mkdb "$DP"; T=$(dbtype "$DP"); }
 fi
 case "$T" in
-  FIRESTORE_NATIVE) echo "Database is ready." ;;
-  DATASTORE_MODE) echo "STOP: the project's database is in Datastore mode; this site needs Firestore Native mode. Nothing was saved. Send Claude a screenshot."; exit 1 ;;
+  FIRESTORE_NATIVE) echo "Database is ready ($DP)." ;;
+  DATASTORE_MODE) echo "STOP: the database in $DP is in Datastore mode; this site needs Firestore Native mode. Nothing was saved. Send Claude a screenshot."; exit 1 ;;
   *) echo "STOP: Google Cloud wouldn't create the site's database. Nothing was saved. Google's reason:"
      printf '%s' "$WHY"
-     echo "Databases this project already has:"; gcloud firestore databases list --format='value(name,type,locationId)' 2>&1 | head -5
      echo "Send Claude a screenshot of this."; exit 1 ;;
 esac
 
@@ -101,7 +118,7 @@ gh_ready https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git || e
 git clone -q -b $BRANCH https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git ~/ios-app-new || { echo "STOP: couldn't download the site from GitHub."; exit 1; }
 [ -f ~/ios-app-new/test/checkout-mock-test.js ] || { echo "STOP: the checkout fix isn't on GitHub yet."; exit 1; }
 if [ -d ~/ios-app/.git ]; then git -C ~/ios-app diff --quiet HEAD 2>/dev/null || { mv ~/ios-app ~/ios-app-before-$(date +%Y%m%d-%H%M%S); echo "Moved your old copy aside because it had local changes."; }; fi
-if DEPLOY_BRANCH=$BRANCH bash ~/ios-app-new/deploy/2-of-3-deploy.sh; then
+if FIRESTORE_PROJECT=$DP DEPLOY_BRANCH=$BRANCH bash ~/ios-app-new/deploy/2-of-3-deploy.sh; then
   say "4. Stripe TEST payment"
   SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY 2>/dev/null)
   case "$SK" in
