@@ -158,6 +158,9 @@ const jwt = (payload, key = privateKey, kid = KID) => {
   r = await request('GET', `/sites/${site.id}/builder`, { cookie: ca });
   check(21, 'Builder: chat on the left, live preview on the right', r.status === 200 && r.text.includes('id="chat"') && r.text.includes('id="pv"') && r.text.includes('grid-template-columns:minmax(280px,360px) 1fr'));
   const js = await request('GET', '/static/builder.js');
+  const jsUrl = (r.text.match(/src="(\/static\/builder\.[0-9a-f]{8}\.js)"/) || [])[1];
+  const jsv = jsUrl ? await request('GET', jsUrl) : {};
+  check(38, 'Builder script has a versioned address cached for a year (immutable)', jsv.status === 200 && jsv.headers['cache-control'] === 'public, max-age=31536000, immutable' && jsv.text === js.text);
   check(21, 'Builder script loads and parses', js.status === 200 && (() => { try { new (require('vm').Script)(js.text); return true; } catch { return false; } })());
   check(60, 'AI key never sent to the browser', !r.text.includes(GEMINI_KEY) && !js.text.includes(GEMINI_KEY) && !r.text.includes('generativelanguage'));
 

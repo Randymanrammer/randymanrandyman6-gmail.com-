@@ -30,8 +30,9 @@ fi
 ok gcloud compute target-http-proxies describe ios-httpp --global || gcloud compute target-http-proxies create ios-httpp --url-map=ios-redir --global
 ok gcloud compute forwarding-rules describe ios-fr80 --global || gcloud compute forwarding-rules create ios-fr80 --global --load-balancing-scheme=EXTERNAL_MANAGED --address=ios-ip --target-http-proxy=ios-httpp --ports=80
 # Daily database backups (kept 4 weeks). Never stops the script.
-gcloud firestore backups schedules list --database="(default)" --format='value(name)' 2>/dev/null | grep -q . \
-  || gcloud firestore backups schedules create --database="(default)" --recurrence=daily --retention=4w >/dev/null 2>&1 \
+DP=$(gcloud run services describe instant-online-success --region us-central1 --format=json 2>/dev/null | grep -A1 '"FIRESTORE_PROJECT_ID"' | grep -o '"value": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/'); DP=${DP:-$(gcloud config get-value project 2>/dev/null)}
+gcloud firestore backups schedules list --project="$DP" --database="(default)" --format='value(name)' 2>/dev/null | grep -q . \
+  || gcloud firestore backups schedules create --project="$DP" --database="(default)" --recurrence=daily --retention=4w >/dev/null 2>&1 \
   || echo "Daily backups: not set (Google said no). Everything else keeps going."
 # Budget email alerts. The Budgets API needs --billing-project in Cloud Shell. Never stops the script.
 BA=$(gcloud billing projects describe $P --format='value(billingAccountName)' 2>/dev/null | sed 's|billingAccounts/||')
