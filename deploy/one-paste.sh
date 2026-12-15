@@ -33,7 +33,7 @@ if [ "$BILL" = "True" ]; then echo "Billing is on."; else
 gcloud services enable secretmanager.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firestore.googleapis.com cloudscheduler.googleapis.com --quiet || { echo "STOP: Google Cloud wouldn't turn on the services the site needs."; exit 1; }
 # The site keeps members in the project's "(default)" Firestore database. Without it, signups can't be saved.
 dbtype(){ gcloud firestore databases describe --database="(default)" --format='value(type)' 2>/dev/null; }
-T=$(dbtype); ERR=""
+T=$(dbtype); ERR=""; WHY=""
 if [ -z "$T" ]; then
   # A just-turned-on database service can take a minute; a Firebase project may already have a fixed location.
   AL=$(gcloud app describe --format='value(locationId)' 2>/dev/null)
@@ -41,6 +41,9 @@ if [ -z "$T" ]; then
     for L in $AL nam5 us-central1 us-east1; do
       ERR=$(gcloud firestore databases create --database="(default)" --location="$L" --type=firestore-native --quiet 2>&1) && { echo "Database created ($L)."; break 2; }
       case "$ERR" in *ALREADY_EXISTS*|*"already exists"*) break 2;; esac
+      M=$(printf '%s\n' "$ERR" | grep -oE '"message": *"[^"]*"|ERROR: .*' | head -2 | tr '\n' ' ')
+      case "$WHY" in *"$L:"*) ;; *) WHY="$WHY$L: ${M:-$(printf '%s' "$ERR" | tr '\n' ' ' | cut -c1-200)}
+";; esac
     done
     T=$(dbtype); [ -n "$T" ] && break
     echo "Database not ready yet, trying again in 20 seconds ($TRY of 3)..."; sleep 20
@@ -51,7 +54,8 @@ case "$T" in
   FIRESTORE_NATIVE) echo "Database is ready." ;;
   DATASTORE_MODE) echo "STOP: the project's database is in Datastore mode; this site needs Firestore Native mode. Nothing was saved. Send Claude a screenshot."; exit 1 ;;
   *) echo "STOP: Google Cloud wouldn't create the site's database. Nothing was saved. Google's reason:"
-     printf '%s\n' "$ERR" | grep -v '^ *$' | tail -6
+     printf '%s' "$WHY"
+     echo "Databases this project already has:"; gcloud firestore databases list --format='value(name,type,locationId)' 2>&1 | head -5
      echo "Send Claude a screenshot of this."; exit 1 ;;
 esac
 
