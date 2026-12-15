@@ -58,24 +58,47 @@ if [ -z "$T" ] && [ "$WHY" = "FULL" ]; then
   WHY=""; PERR=""
   echo "This project already has the most databases Google allows. Nothing will be deleted:"
   echo "the site's database goes in its own data project, linked to the same billing account."
-  # Reuse the data project from an earlier run (found by its name), else make one.
-  DP=$(gcloud projects list --filter="name='IOS site data' AND lifecycleState=ACTIVE" --format='value(projectId)' 2>/dev/null | head -1)
+  # Where the data goes, in order: 1) the data project chosen on an earlier run (~/.ios-data-project),
+  # 2) one named "IOS site data", 3) a new one, 4) when Google won't make a new project (account's project
+  # allowance used up, 2026-12-15): a project Randy ALREADY owns that has no "(default)" database yet.
+  # That project's own apps and data are not touched; only a new "(default)" database is added. Nothing is deleted.
+  DP=$(cat ~/.ios-data-project 2>/dev/null)
+  [ -n "$DP" ] && [ "$(gcloud projects describe "$DP" --format='value(lifecycleState)' 2>/dev/null)" = "ACTIVE" ] || DP=""
+  [ -n "$DP" ] || DP=$(gcloud projects list --filter="name='IOS site data' AND lifecycleState=ACTIVE" --format='value(projectId)' 2>/dev/null | head -1)
   if [ -z "$DP" ]; then
     for TRYID in ios-data-3817082963 ios-data-3817082963-$(openssl rand -hex 2); do
       PERR=$(gcloud projects create "$TRYID" --name="IOS site data" --quiet 2>&1) && { DP=$TRYID; echo "Created project $DP."; break; }
+      case "$PERR" in *quota*|*QUOTA*) break;; esac
     done
   fi
-  if [ -z "$DP" ]; then
-    echo "STOP: Google Cloud wouldn't create a data project for the site. Nothing was saved. Google's reason:"
-    printf '%s\n' "$PERR" | grep -v '^ *$' | head -4
-    echo "Send Claude a screenshot of this."; exit 1
-  fi
-  echo "Data project: $DP"
   BA=$(gcloud billing projects describe "$P" --format='value(billingAccountName)' 2>/dev/null)
-  [ "$(gcloud billing projects describe "$DP" --format='value(billingEnabled)' 2>/dev/null)" = "True" ] || \
-    gcloud billing projects link "$DP" --billing-account="${BA#billingAccounts/}" --quiet >/dev/null 2>&1 || { echo "STOP: couldn't link billing to $DP. Nothing was saved. Send Claude a screenshot."; exit 1; }
-  gcloud services enable firestore.googleapis.com --project="$DP" --quiet || { echo "STOP: couldn't turn on the database service in $DP."; exit 1; }
-  T=$(dbtype "$DP"); [ -z "$T" ] && { mkdb "$DP"; T=$(dbtype "$DP"); }
+  ready_dp(){ # $1 = project. Billing (if Google allows), database service, "(default)" database. Sets T.
+    [ "$(gcloud billing projects describe "$1" --format='value(billingEnabled)' 2>/dev/null)" = "True" ] || \
+      gcloud billing projects link "$1" --billing-account="${BA#billingAccounts/}" --quiet >/dev/null 2>&1 || \
+      echo "Note: billing couldn't be linked to $1; the database still runs on Google's free daily allowance."
+    gcloud services enable firestore.googleapis.com --project="$1" --quiet >/dev/null 2>&1 || return 1
+    WHY=""; T=$(dbtype "$1"); [ -z "$T" ] && { mkdb "$1"; T=$(dbtype "$1"); }
+    [ "$T" = FIRESTORE_NATIVE ]; }
+  if [ -n "$DP" ]; then ready_dp "$DP"
+  else
+    echo "Google won't make a new project (your account's project allowance is used up). Google's reason:"
+    printf '%s\n' "$PERR" | grep -v '^ *$' | head -2
+    echo "Using a project you already own instead. Its apps and data are left alone; only the site's database is added."
+    for C in $(gcloud projects list --filter="lifecycleState=ACTIVE AND NOT projectId=$P" --sort-by=createTime --format='value(projectId)' 2>/dev/null); do
+      [ -n "$(dbtype "$C")" ] && continue   # already has a "(default)" database: it belongs to something else, skip it
+      echo "Trying $C ..."
+      if ready_dp "$C"; then DP=$C; break; fi
+      T=""
+    done
+    if [ -z "$DP" ]; then
+      echo "STOP: none of your projects could hold the site's database, and Google won't make a new one. Nothing was deleted."
+      echo "ONLY RANDY CAN DO: ask Google for more projects (1 more project, reason: website database):"
+      echo "  https://support.google.com/code/contact/project_quota_increase"
+      echo "When Google says yes, run the same command again. Send Claude a screenshot of this."; exit 1
+    fi
+  fi
+  echo "$DP" > ~/.ios-data-project
+  echo "Data project: $DP"
 fi
 case "$T" in
   FIRESTORE_NATIVE) echo "Database is ready ($DP)." ;;

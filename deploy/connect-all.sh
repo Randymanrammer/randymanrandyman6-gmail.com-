@@ -6,10 +6,10 @@
 # 4. Antigravity / editor: opens ~/ios-app in the Cloud Shell editor (sign in to Antigravity from its status bar).
 # 5. Puts the site live with the keys already in the cloud (one-paste.sh: database + deploy + health check).
 # Run in Cloud Shell:
-#   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/connect-all.sh?ref=claude/focused-darwin-l7nupe") #
+#   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/connect-all.sh?ref=claude/amazing-fermi-55tkpi") #
 # Deletes nothing. Never prints a key.
 P=studio-3817082963-bb722
-BRANCH=${DEPLOY_BRANCH:-claude/focused-darwin-l7nupe}
+BRANCH=${DEPLOY_BRANCH:-claude/amazing-fermi-55tkpi}
 REPO=https://github.com/Randymanrammer/randymanrandyman6-gmail.com-.git
 say(){ printf '\n\033[1;36m%s\033[0m\n' "$*"; }
 
