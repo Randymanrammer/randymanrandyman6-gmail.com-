@@ -65,8 +65,22 @@ function hasContent(s) {
   }
 }
 
+// Click-to-chat buttons (WhatsApp, Messenger, X). Only the member's own numbers/handles.
+function cleanChat(c = {}) {
+  const wa = String(c.whatsapp || '').replace(/[^0-9]/g, '');
+  const ms = String(c.messenger || '').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?(m\.me|facebook\.com|messenger\.com\/t)\//i, '').replace(/\/.*$/, '');
+  const x = String(c.x || '').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '').replace(/\/.*$/, '');
+  return {
+    whatsapp: /^[1-9][0-9]{6,14}$/.test(wa) ? wa : '',
+    messenger: /^[A-Za-z0-9.]{3,50}$/.test(ms) ? ms : '',
+    x: /^[A-Za-z0-9_]{1,15}$/.test(x) ? x : '',
+  };
+}
+
 // Item 22: build the pages that fit this business from its real details.
-function buildDoc(details, template) {
+// buildType 'landing' = everything on one page; anything else = multi-page website.
+function buildDoc(details, template, buildType = 'multi') {
+  if (buildType === 'landing') return buildLanding(details, template);
   const d = details;
   const home = template.sections.map((ty) => sectionFor(ty, d)).filter(hasContent);
   const pages = [{ id: 'home', slug: '', title: 'Home', nav: true, sections: home }];
@@ -86,8 +100,30 @@ function buildDoc(details, template) {
     v: 1, template: template.id,
     theme: { colors: null, headingFont: template.theme.headingFont, bodyFont: template.theme.bodyFont, logo: null, mode: 'auto' },
     pages,
-    settings: { redirects: [], notFound: { heading: 'Page not found', text: 'Sorry, that page is not here.' }, lang: 'en' },
+    settings: { redirects: [], notFound: { heading: 'Page not found', text: 'Sorry, that page is not here.' }, lang: 'en', chat: cleanChat() },
   };
+}
+
+// One-page landing site: the same real details, all on Home, in a sensible order.
+function buildLanding(details, template) {
+  const d = details;
+  const doc = buildDoc(d, template, 'multi');
+  const order = ['hero', ...template.sections, 'about', 'services', 'menu', 'pricing', 'gallery', 'faq', 'reviews', 'hours', 'contact', 'form', 'map'];
+  const seen = new Set();
+  const home = [];
+  for (const ty of order) {
+    if (seen.has(ty) || !SECTION_TYPES[ty]) continue;
+    seen.add(ty);
+    const s = sectionFor(ty, d);
+    if (ty === 'form' && d.takesBookings) s.data = { heading: 'Book an appointment', kind: 'booking', intro: '' };
+    if (hasContent(s)) home.push(s);
+  }
+  // On one page the hero button jumps to the contact part instead of a Contact page.
+  const target = home.find((s) => s.type === 'contact') || home.find((s) => s.type === 'form');
+  for (const s of home) if (s.type === 'hero' && s.data.button) s.data.button = target ? { label: 'Contact us', href: '#' + target.id } : null;
+  doc.pages = [{ id: 'home', slug: '', title: 'Home', nav: true, sections: home, meta: {} }];
+  doc.buildType = 'landing';
+  return doc;
 }
 
 // ---------- clean() — the only way browser data gets into a doc ----------
@@ -173,8 +209,10 @@ function clean(doc) {
         .filter((r) => r.from.length > 1 && /^(\/|https:\/\/)/.test(r.to)),
       notFound: { heading: t(doc.settings?.notFound?.heading, 120) || 'Page not found', text: t(doc.settings?.notFound?.text, 600) },
       lang: 'en',
+      chat: cleanChat(doc.settings?.chat),
     },
   };
+  if (doc.buildType === 'landing') out.buildType = 'landing';
   if (doc.translations?.es) out.translations = { es: { pages: cleanPages(doc.translations.es.pages), at: t(doc.translations.es.at, 40) } };
   if (JSON.stringify(out).length > 300000) throw Object.assign(new Error('Site is too big. Remove some sections.'), { status: 413 });
   return out;
@@ -192,4 +230,4 @@ function docText(doc, pages = doc.pages) {
   return out.join('\n');
 }
 
-module.exports = { SECTION_TYPES, parseDetails, buildDoc, sectionFor, hasContent, clean, cleanSection, docText, sid };
+module.exports = { SECTION_TYPES, parseDetails, buildDoc, cleanChat, sectionFor, hasContent, clean, cleanSection, docText, sid };

@@ -3,6 +3,13 @@
 Run everything: `npm test` (no keys needed). Add `STRIPE_SECRET_KEY=sk_test_...` to also run the
 real Stripe test-mode check (live keys are refused).
 
+## Builder features moved in from AI Studio - 2026-12-15 - part of items 21-100 (147/147 passed)
+`npm run test:items21-100` (checks marked zip, chat, landing). Download ZIP: real zip (CRC checked) with every page,
+PWA manifest + service worker + icon wired into every page, sitemap/robots/404/privacy, forms post to the hosted
+address, only the site's owner can download. Chat buttons: WhatsApp/Messenger/X links built only from the member's
+own handles; bad handles refused. Landing page: one page holding all the real details with a booking form when they
+take bookings; create-form chat fields saved; hero button jumps to the contact part.
+
 ## Checkout + webhook test (no network) - 2026-11-29 - 29/29 passed
 `npm run test:checkout`
 

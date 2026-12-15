@@ -9,6 +9,12 @@ The old us-west1 address only forwards here. Members' sites run inside this one.
 Website builder + hosting membership. People sign up online, build up to 3 business sites with a
 chat + live-preview builder, publish them at `[site].success-domain.com` (backup address
 `success-domain.com/s/[site]`) or their own domain, and manage billing/cancel from their dashboard.
+Moved in from the AI Studio builder (Randy, 2026-12-15): members pick "Multi-page website" or "Landing page
+(one page)" when they create a site; WhatsApp / Messenger / X click-to-chat buttons (from their own number/handles,
+set on the create form or in the builder chat: "whatsapp +1 555...", "messenger page", "x @handle"); and
+Dashboard -> Download ZIP (`/sites/[id]/download.zip`: plain HTML they own + PWA manifest, offline service worker,
+icon, sitemap.xml, robots.txt, 404, privacy; forms still post leads to the hosted address). The AI Studio project
+needs no keys; every key stays in Secret Manager for this site only.
 Includes AI helpers (Gemini), leads inbox, bots (uptime, backups, security), the Governor content
 check, the Oracle log (Firestore `oracle` collection) and an owner console at `/owner`.
 

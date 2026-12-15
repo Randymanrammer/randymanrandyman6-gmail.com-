@@ -134,7 +134,7 @@ blockquote{margin:0}label{display:block;font-weight:600;font-size:15px}input,tex
 .hp{position:absolute;left:-5000px}.aimg{margin:0}.aimg figcaption{font-size:12px;color:var(--mut)}.ad{border:2px dashed var(--mut)}.disc{text-transform:uppercase;letter-spacing:.06em;font-size:13px;margin:0}
 footer.foot{max-width:1040px;margin:30px auto 0;padding:20px 16px;color:var(--mut);font-size:14px;border-top:1px solid color-mix(in srgb,var(--fg) 15%,transparent)}
 .ai-btn{position:fixed;right:14px;bottom:14px;z-index:5}.ai-box{position:fixed;right:14px;bottom:70px;width:min(360px,calc(100vw - 28px));max-height:70vh;overflow:auto;z-index:5;box-shadow:0 6px 30px #0004}
-img{max-width:100%}`;
+img{max-width:100%}.chatbar{max-width:1040px;margin:20px auto 0;padding:0 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}`;
 
 const EDIT_CSS = `[data-sec]{outline:1px dashed color-mix(in srgb,var(--acc) 60%,transparent);position:relative;margin:6px 0}[data-sec]::before{content:attr(data-label);position:absolute;top:0;right:0;font:11px system-ui;background:var(--acc);color:var(--accfg);padding:1px 6px;border-radius:0 0 0 6px}
 [data-edit]{cursor:text;min-width:2ch;display:inline-block;min-height:1em}[data-edit]:empty::after{content:"tap to add";color:var(--mut);font-style:italic}[data-edit]:hover,[data-edit]:focus{outline:2px solid var(--acc);outline-offset:2px}[data-edit-img]{cursor:pointer}
@@ -156,6 +156,22 @@ const ASSIST_JS = `(()=>{const b=document.getElementById('aib'),x=document.getEl
 b.onclick=()=>{x.hidden=!x.hidden;if(!x.hidden)f.q.focus()};f.onsubmit=async e=>{e.preventDefault();const q=f.q.value.trim();if(!q)return;f.q.value='';
 o.insertAdjacentHTML('beforeend','<p><b>You:</b> '+q.replace(/[<>&]/g,'')+'</p>');const r=await fetch(f.action,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'q='+encodeURIComponent(q)}).then(r=>r.json()).catch(()=>({answer:'Sorry, I could not answer right now.'}));
 const p=document.createElement('p');p.innerHTML='<b>AI assistant:</b> ';p.append(r.answer);o.append(p);o.scrollTop=1e9}})();`;
+
+// Click-to-chat buttons from the member's own WhatsApp number, Messenger name and X handle.
+function chatLinks(chat) {
+  const c = chat || {};
+  return [
+    c.whatsapp && ['WhatsApp', `https://wa.me/${c.whatsapp}`],
+    c.messenger && ['Messenger', `https://m.me/${encodeURIComponent(c.messenger)}`],
+    c.x && ['X', `https://x.com/${encodeURIComponent(c.x)}`],
+  ].filter(Boolean);
+}
+function chatBar(chat, lang) {
+  const links = chatLinks(chat);
+  if (!links.length) return '';
+  const label = lang === 'es' ? 'Chatea con nosotros' : 'Chat with us';
+  return `<section class="chatbar" aria-label="${label}"><b>${label}:</b> ${links.map(([n, u]) => `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' ')}</section>`;
+}
 
 // opts: { edit, base, pageSlug, lang, canonicalBase, assistant, template, preview }
 function renderPage(site, doc, page, opts) {
@@ -196,6 +212,7 @@ ${CSS}${edit ? EDIT_CSS : ''}</style></head><body>
 <nav class="menu" aria-label="Main">${pages.filter((p) => p.nav).map((p) => `<a href="${esc(langBase + p.slug)}"${p.id === pg.id ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</nav>
 <button class="tog" id="tog" type="button" aria-pressed="false">Dark mode</button></header>
 <main id="main">${body}</main>
+${chatBar(doc.settings.chat, lang)}
 <footer class="foot"><p>&copy; ${new Date().getUTCFullYear()} ${esc(name)}${hasForm ? ` · <a href="${esc(base)}privacy">${T.priv}</a>` : ''}${doc.translations?.es ? ` · <a href="${esc(lang === 'es' ? base + pg.slug : base + 'es/' + pg.slug)}" hreflang="${lang === 'es' ? 'en' : 'es'}">${T.sw}</a>` : ''}</p><p class="small">${T.host} ${esc(config.brand)}</p></footer>
 ${opts.assistant && !edit ? `<button class="btn ai-btn" id="aib" type="button" aria-controls="aix">Ask our AI assistant</button><div class="card ai-box" id="aix" hidden role="dialog" aria-label="AI assistant"><p class="small mut">This is an AI assistant. It answers only from this website and can make mistakes.</p><div class="log" aria-live="polite"></div><form action="${esc(base)}assistant"><label for="aiq">Your question</label><input id="aiq" name="q" maxlength="500"><button class="btn">Ask</button></form></div><script>${ASSIST_JS}</script>` : ''}
 <script>${TOGGLE_JS}</script>${edit ? `<script>${EDIT_JS}</script>` : ''}
@@ -219,4 +236,4 @@ function privacyPage(site, doc, opts) {
 <p>To see or delete what you sent us, contact ${contact}.</p><p class="small mut">This site is hosted by ${esc(config.brand)} (${esc(config.businessName)}).</p></section></main>`);
 }
 
-module.exports = { renderPage, notFoundPage, privacyPage, contrast, themeColors, palette };
+module.exports = { chatLinks, renderPage, notFoundPage, privacyPage, contrast, themeColors, palette };

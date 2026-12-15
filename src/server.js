@@ -196,6 +196,9 @@ ${active.length ? `<div class="scroll"><table>${siteRows}</table></div>` : '<p c
 ${canBuild ? `<div class="card" id="new"><h2 style="margin-top:0">Build a site</h2>
 <p class="mut">Use only real details about your business.</p>
 <form method="post" action="/sites">
+<fieldset style="border:0;padding:0;margin:0 0 8px"><legend><b>What are you building?</b></legend>
+<label class="check"><input type="radio" name="buildType" value="multi" checked> <span>Multi-page website (Home, About, Services, Contact...)</span></label>
+<label class="check"><input type="radio" name="buildType" value="landing"> <span>Landing page (everything on one page)</span></label></fieldset>
 <label>Business name *</label><input name="businessName" required maxlength="80">
 <label>Site name (your address)</label><input name="siteName" maxlength="40" placeholder="my-bakery">
 <label>Short tagline</label><input name="tagline" maxlength="140">
@@ -207,7 +210,10 @@ ${canBuild ? `<div class="card" id="new"><h2 style="margin-top:0">Build a site</
 <label>Hours</label><textarea name="hours" rows="2" maxlength="400"></textarea>
 <label>Menu items (optional, one per line: Name - $price)</label><textarea name="menu" rows="3" maxlength="4000" placeholder="Croissant - $3.50"></textarea>
 <label>Common questions (optional, one per line: Question? Answer)</label><textarea name="faqs" rows="3" maxlength="4000" placeholder="Do you deliver? Yes, within 10 miles."></textarea>
-<label class="check"><input type="checkbox" name="takesBookings" value="yes"> <span>I take bookings or appointments (adds a Booking page)</span></label>
+<label class="check"><input type="checkbox" name="takesBookings" value="yes"> <span>I take bookings or appointments (adds a booking form)</span></label>
+<label>WhatsApp number (optional, with country code)</label><input name="whatsapp" maxlength="25" placeholder="+1 555 123 4567" inputmode="tel">
+<label>Facebook Messenger page name (optional)</label><input name="messenger" maxlength="60" placeholder="yourpage">
+<label>X handle (optional)</label><input name="xHandle" maxlength="20" placeholder="@yourhandle">
 <label for="tpl">Template</label><select id="tpl" name="template" style="width:100%;padding:11px;border-radius:9px;margin:4px 0 12px">${(await require('./templates').allTemplates()).map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select>
 <p class="small"><a href="/templates" target="_blank">See template samples</a></p>
 ${active.length >= inc ? '<p class="price"><b>$25/month for this site.</b> You will confirm on the next screen.</p>' : ''}
