@@ -55,13 +55,22 @@ mkdb(){ # $1 = project. Tries the usual locations, 3 rounds. Sets WHY on failure
 WHY=""; T=$(dbtype "$DP")
 if [ -z "$T" ] && [ "$DP" = "$P" ]; then mkdb "$P"; T=$(dbtype "$P"); fi
 if [ -z "$T" ] && [ "$WHY" = "FULL" ]; then
-  DP=ios-data-3817082963; WHY=""
-  echo "This project already has the most databases Google allows (made by AI Studio). Nothing will be deleted:"
-  echo "the site gets its own data project, $DP, linked to the same billing account."
-  if ! gcloud projects describe "$DP" >/dev/null 2>&1; then
-    gcloud projects create "$DP" --name="IOS site data" --quiet >/dev/null 2>&1 || { echo "STOP: Google Cloud wouldn't create the data project $DP. Nothing was saved. Send Claude a screenshot."; exit 1; }
-    echo "Created project $DP."
+  WHY=""; PERR=""
+  echo "This project already has the most databases Google allows. Nothing will be deleted:"
+  echo "the site's database goes in its own data project, linked to the same billing account."
+  # Reuse the data project from an earlier run (found by its name), else make one.
+  DP=$(gcloud projects list --filter="name='IOS site data' AND lifecycleState=ACTIVE" --format='value(projectId)' 2>/dev/null | head -1)
+  if [ -z "$DP" ]; then
+    for TRYID in ios-data-3817082963 ios-data-3817082963-$(openssl rand -hex 2); do
+      PERR=$(gcloud projects create "$TRYID" --name="IOS site data" --quiet 2>&1) && { DP=$TRYID; echo "Created project $DP."; break; }
+    done
   fi
+  if [ -z "$DP" ]; then
+    echo "STOP: Google Cloud wouldn't create a data project for the site. Nothing was saved. Google's reason:"
+    printf '%s\n' "$PERR" | grep -v '^ *$' | head -4
+    echo "Send Claude a screenshot of this."; exit 1
+  fi
+  echo "Data project: $DP"
   BA=$(gcloud billing projects describe "$P" --format='value(billingAccountName)' 2>/dev/null)
   [ "$(gcloud billing projects describe "$DP" --format='value(billingEnabled)' 2>/dev/null)" = "True" ] || \
     gcloud billing projects link "$DP" --billing-account="${BA#billingAccounts/}" --quiet >/dev/null 2>&1 || { echo "STOP: couldn't link billing to $DP. Nothing was saved. Send Claude a screenshot."; exit 1; }
