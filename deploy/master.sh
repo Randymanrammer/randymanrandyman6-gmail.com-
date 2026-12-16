@@ -38,8 +38,13 @@ echo "Code: $(git -C ~/ios-app log --oneline -1)"
 say "MASTER 3 of 7. Governor check (clean content + best business practices)"
 (cd ~/ios-app && npm ci --silent >/dev/null 2>&1) || stop "couldn't install the site's parts (npm ci)."
 OUT=$(cd ~/ios-app && env -u STRIPE_SECRET_KEY npm test 2>&1)
-printf '%s\n' "$OUT" | grep -E '^FAIL|passed$|failed$' | tail -12
-printf '%s\n' "$OUT" | grep -q 'All test files passed' || stop "the Governor check found a FAIL (shown above). The site was NOT changed."
+printf '%s\n' "$OUT" > ~/ios-governor.log
+printf '%s\n' "$OUT" | grep -E '^=====|^FAIL|passed|failed|CRASHED' | cut -c1-110 | tail -20
+if ! printf '%s\n' "$OUT" | grep -q 'All test files passed'; then
+  echo "Details (full log saved in ~/ios-governor.log):"
+  printf '%s\n' "$OUT" | grep -E -A6 'CRASHED|Error|^FAIL' | cut -c1-110 | head -25
+  stop "the Governor check found a FAIL (shown above). The site was NOT changed."
+fi
 echo "Governor check passed."
 
 say "MASTER 4 of 7. Keys already in Google Cloud (names only)"
