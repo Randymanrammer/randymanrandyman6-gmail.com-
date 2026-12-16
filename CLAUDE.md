@@ -59,6 +59,13 @@ Easiest, one line (keys + database + deploy + Stripe test-mode check + health ch
 GitHub in once inside Cloud Shell, so the deploy keeps working after this repo is made private. The scripts that
 `git clone` from GitHub call `gh_ready` for the same reason.)
 Then the domain: `bash ~/ios-app/deploy/3-of-3-domain.sh #`
+Database (2026-12-15): the main project hit Google's per-project database limit (AI Studio made many `ai-studio-...`
+databases; none are deleted). When `(default)` can't be made there, `one-paste.sh` makes data project
+`ios-data-3817082963` (same billing account) with its own `(default)` Firestore, gives `ios-app@` `roles/datastore.user`
+there, and deploys with plain setting `FIRESTORE_PROJECT_ID` (kept on later deploys; backups follow it).
+If Google won't make a new project (account project allowance used up), it uses a project Randy already owns that has
+no `(default)` database yet (only adds that database; touches nothing else) and remembers it in `~/.ios-data-project`.
+If none works: ONLY RANDY CAN DO - ask Google for 1 more project at https://support.google.com/code/contact/project_quota_increase
 
 The older step-by-step scripts, in order:
 1. `deploy/1-of-3-setup.sh` - turns on services, stores keys in Secret Manager

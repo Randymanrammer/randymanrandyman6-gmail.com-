@@ -16,6 +16,8 @@ const { page, esc } = require('../views');
 
 const json = express.json({ limit: '1mb' });
 const BUILDER_JS = fs.readFileSync(path.join(__dirname, '..', 'static', 'builder.js'), 'utf8');
+// Versioned address: a new deploy gets a new name, so browsers may keep each copy for a year.
+const BUILDER_JS_URL = `/static/builder.${require('crypto').createHash('sha256').update(BUILDER_JS).digest('hex').slice(0, 8)}.js`;
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const jerr = (res, e) => res.status(e.status || 500).json({ error: e.status ? e.message : 'Something went wrong.' });
 
@@ -37,6 +39,7 @@ function mount(app, { needMember }) {
   };
 
   app.get('/static/builder.js', (_req, res) => { res.type('application/javascript').setHeader('Cache-Control', 'public, max-age=300'); res.send(BUILDER_JS); });
+  app.get(BUILDER_JS_URL, (_req, res) => { res.type('application/javascript').setHeader('Cache-Control', 'public, max-age=31536000, immutable'); res.send(BUILDER_JS); });
 
   // Item 28: images are served from the store with long caching (CDN friendly).
   app.get('/a/:id', wrap(async (req, res) => {
@@ -88,7 +91,7 @@ select{padding:10px;border-radius:9px;border:1px solid var(--line);background:va
 <div id="frame-wrap" data-dev="full"><iframe id="pv" title="Site preview"></iframe></div></section></div>
 <dialog id="panel"><div class="dh"><b id="panel-title"></b><button class="sm sec" id="panel-close">Close</button></div><div id="panel-body"></div></dialog>
 <script type="application/json" id="doc-json">${safe(s.doc)}</script><script type="application/json" id="meta-json">${safe(meta)}</script>
-<script src="/static/builder.js"></script>`, { user: req.user }));
+<script src="${BUILDER_JS_URL}"></script>`, { user: req.user }));
   }));
 
   app.get('/sites/:id/preview', ...M, wrap(async (req, res) => {

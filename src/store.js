@@ -32,7 +32,9 @@ class MemoryStore {
 class FirestoreStore {
   constructor() {
     const { Firestore } = require('@google-cloud/firestore');
-    this.db = new Firestore({ ignoreUndefinedProperties: true });
+    // FIRESTORE_PROJECT_ID: the site's database can live in its own project (2026-12-15: the main
+    // project hit Google's database limit because of AI Studio's databases). Blank = this project.
+    this.db = new Firestore({ ignoreUndefinedProperties: true, ...(process.env.FIRESTORE_PROJECT_ID ? { projectId: process.env.FIRESTORE_PROJECT_ID } : {}) });
   }
   async get(col, id) { const s = await this.db.collection(col).doc(id).get(); return s.exists ? { ...s.data(), id } : null; }
   async set(col, id, data) { await this.db.collection(col).doc(id).set({ ...data, id }); return id; }
