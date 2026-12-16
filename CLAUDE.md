@@ -53,6 +53,10 @@ Code: `src/server.js` (routes), `src/billing.js` (Stripe), `src/config.js` (plan
 `src/routes/*` (member, owner, builder, legal), `test/*`.
 
 ## Deploy (Google Cloud Shell)
+MASTER SCRIPT (Randy, 2026-12-16), one paste does everything in order (Google Cloud check, GitHub code, Governor
+check = all tests, keys already in the cloud via `find-keys.sh`, deploy via `one-paste.sh`, domain via `3-of-3-domain.sh`,
+report): `deploy/master.sh`
+`gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/master.sh?ref=claude/amazing-fermi-55tkpi") #`
 Easiest, one line (keys + database + deploy + Stripe test-mode check + health check):
 `gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/one-paste.sh?ref=ccr-c2860558-hloo52") #`
 (`deploy/one-paste.sh`; the trailing ` #` keeps text a phone adds to a paste from breaking the command. The first part signs
