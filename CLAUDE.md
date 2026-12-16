@@ -96,6 +96,10 @@ feature say "Not connected"; `/api/health` lists missing key NAMES (never values
 - CLAUDE.md: what the site does, how it runs and deploys, the keys it needs, and every rule in this file.
 ### Make it work
 - Fix build errors, broken pages/links, wrong/missing settings. Run build and tests until they pass. Remove fake data, fake reviews, fake "connected" checkmarks. Anything not built says "Coming soon."
+### 100 best business practices (Randy, 2026-12-16)
+- `src/practices.js` holds Randy's 100 best business practices (10 groups of 10). Every change follows them. They are
+  shown publicly at `/standards` ("Our standards", footer link); `test/practices-test.js` checks there are exactly 100,
+  none promises income or results, and the page + footer link work. Change the wording only with Randy's OK.
 ### Governor check
 - Exact price terms before checkout; easy online cancel; no earnings or results promises; no fake reviews; a privacy page and a terms page; an unsubscribe link and business mailing address in every marketing email (address comes from a config/env value like BUSINESS_MAILING_ADDRESS, never invented); bots disclose they're AI.
 ### Lock it down
