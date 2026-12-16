@@ -211,10 +211,21 @@ const jwt = (payload, key = privateKey, kid = KID) => {
   check(28, 'Oversize image refused', r.status >= 400);
 
   // ===== Browser: 21, 23, 24, 25, 28 =====
-  const { chromium } = require('playwright');
-  const browser = await chromium.launch();
+  // Browser checks need Playwright + Chromium (present in Claude's cloud; not in Google Cloud Shell).
+  // Without them those checks are SKIPPED (shown), and every other check still runs.
+  let browser = null;
+  try { browser = await require('playwright').chromium.launch(); } catch { console.log('SKIP  Browser checks 21/23/24/25/28 (no Playwright browser here; they run in Claude\'s test runs)'); }
   let gimg = null;
-  try {
+  if (!browser) {
+    const up = await request('POST', `/sites/${site.id}/upload`, { json: { data: PNG(160, 90).toString('base64'), mime: 'image/png', name: 'g.png', rightsConfirmed: true, alt: 'Fresh bread on the counter' }, cookie: ca });
+    gimg = { src: JSON.parse(up.text).src, alt: 'Fresh bread on the counter', rightsConfirmed: true };
+    // Same edits the browser steps make (new heading + a gallery with the photo), so later checks see them.
+    const sd = structuredClone((await store.get('sites', site.id)).doc);
+    sd.pages[0].sections.find((x) => x.type === 'hero').data.heading = 'Best Test Bakery';
+    sd.pages[0].sections.push({ ...docs.sectionFor('gallery', {}), id: docs.sid ? docs.sid() : 'gal1' });
+    sd.pages[0].sections.at(-1).data.images = [gimg];
+    await store.update('sites', site.id, { doc: docs.clean(sd) });
+  } else try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     await ctx.addCookies([{ name: 'ios_session', value: cookieFor(A.email).split('=')[1], url: base }]);
     const pg = await ctx.newPage();
@@ -714,7 +725,7 @@ const jwt = (payload, key = privateKey, kid = KID) => {
 
   // 25: live site looks right on phone, tablet, computer (no sideways scroll)
   const widths = [];
-  for (const w of [360, 768, 1280]) {
+  if (browser) for (const w of [360, 768, 1280]) {
     const cx = await browser.newContext({ viewport: { width: w, height: 800 } });
     const p2 = await cx.newPage();
     for (const path of ['/s/test-bakery/', '/s/test-bakery/menu', '/s/test-bakery/contact']) {
@@ -723,8 +734,10 @@ const jwt = (payload, key = privateKey, kid = KID) => {
     }
     await cx.close();
   }
-  check(25, 'Mobile-first: live site fits phones, tablets and computers', widths.every(([w, sw]) => sw <= w), JSON.stringify(widths));
-  await browser.close();
+  if (browser) {
+    check(25, 'Mobile-first: live site fits phones, tablets and computers', widths.every(([w, sw]) => sw <= w), JSON.stringify(widths));
+    await browser.close();
+  }
   const failed = results.filter((x) => !x.ok);
   const items = [...new Set(results.map((x) => x.item))].sort((a, b) => a - b);
   console.log(`\n${results.length - failed.length}/${results.length} passed - items covered: ${items.length} (${items.join(',')})`);
