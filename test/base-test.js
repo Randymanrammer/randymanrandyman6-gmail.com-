@@ -16,10 +16,16 @@ const check = (name, ok, info = '') => { results.push(!!ok); console.log(`${ok ?
   check('/api/health: name + up', r.status === 200 && h.name && h.up === true && h.ok === true);
   check('/api/health lists missing key names', h.missingKeys.includes('STRIPE_SECRET_KEY') && !h.missingKeys.includes('GEMINI_API_KEY'));
   check('/api/health never shows key values', !txt.includes('test-value-should-never-show'));
-  for (const p of ['/legal/privacy', '/legal/terms', '/legal/refunds', '/privacy', '/terms', '/refund']) {
+  for (const p of ['/legal/privacy', '/legal/terms', '/legal/refunds']) {
     const r = await fetch(base + p, { redirect: 'manual' });
-    check(`${p} forwards to the published policy page`, r.status === 301 && /^https:\/\/instant-online-success-site-pifn4x2yia-uw\.a\.run\.app\/(privacy|terms|refund)$/.test(r.headers.get('location')));
+    check(`${p} forwards to this site's policy page`, r.status === 301 && /^\/(privacy|terms|refund)$/.test(r.headers.get('location')));
   }
+  const pol = {};
+  for (const p of ['privacy', 'terms', 'refund']) { const r = await fetch(base + '/' + p); pol[p] = r.status === 200 ? await r.text() : ''; }
+  check('/privacy, /terms, /refund are served here (200)', Object.values(pol).every(Boolean));
+  const PRICE = '$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.';
+  check('Terms + Refund show the exact price, online cancel, refund Option B, hosting', pol.terms.includes(PRICE) && pol.refund.includes(PRICE) && pol.terms.includes('Hosting included') && pol.refund.includes('/cancel') && pol.refund.includes('refundable only before you start building') && !/by email or phone/i.test(pol.terms + pol.refund));
+  check('Privacy: no SSN/EIN/bank login asked; one cookie; no selling', pol.privacy.includes('never ask for your SSN') && pol.privacy.includes('One essential sign-in cookie') && pol.privacy.includes("don't sell"));
   const homeHtml = await (await fetch(base + '/')).text();
   check('Home works with no Stripe key ("Not connected")', homeHtml.includes('Not connected'));
   // Randy hosts every member site (2026-12-13): the main site says so.
