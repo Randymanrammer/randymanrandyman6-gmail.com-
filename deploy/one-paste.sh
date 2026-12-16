@@ -30,7 +30,19 @@ if [ "$BILL" = "True" ]; then echo "Billing is on."; else
   echo "Turn it on here, then run this again:"
   echo "  https://console.cloud.google.com/billing/linkedaccount?project=$P"
   exit 1; fi
-gcloud services enable secretmanager.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firestore.googleapis.com cloudscheduler.googleapis.com --quiet || { echo "STOP: Google Cloud wouldn't turn on the services the site needs."; exit 1; }
+# Turn on only the services that are off (usually all are on already). If Google says "too many
+# requests this minute" (RATE_LIMIT_EXCEEDED, 120/minute per project), wait and try again.
+need_on(){ local on; on=$(gcloud services list --enabled --format="value(config.name)" 2>/dev/null) || { echo "$@"; return; }
+  for x in "$@"; do grep -qx "$x" <<<"$on" || echo "$x"; done; }
+enable_services(){ local todo t out
+  for t in 1 2 3 4 5; do
+    todo=$(need_on "$@"); [ -z "$todo" ] && { echo "Services are on."; return 0; }
+    if out=$(gcloud services enable $todo --quiet 2>&1); then echo "Services are on."; return 0; fi
+    if grep -qiE "RATE_LIMIT_EXCEEDED|Quota exceeded|RESOURCE_EXHAUSTED" <<<"$out"; then
+      echo "Google says too many requests this minute. Waiting 70 seconds, then trying again ($t of 5)..."; sleep 70
+    else echo "$out" | tail -5; return 1; fi
+  done; return 1; }
+enable_services secretmanager.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com firestore.googleapis.com cloudscheduler.googleapis.com || { echo "STOP: Google Cloud wouldn't turn on the services the site needs. Wait 2 minutes and paste the same line again."; exit 1; }
 # The site keeps members in the project's "(default)" Firestore database. Without it, signups can't be saved.
 # The site's database is "(default)" in this project, or, when this project is full (AI Studio made
 # many "ai-studio-..." databases; Google allows only so many), "(default)" in its own data project.
