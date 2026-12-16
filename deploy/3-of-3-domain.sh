@@ -1,7 +1,10 @@
 # INSTANT ONLINE SUCCESS - Cloud Shell script 3 of 3 (success-domain.com + HTTPS + CDN + backups + budget)
 # Run once to create everything and get your DNS records. Run again after adding them: it turns the domain on.
 set -e
-P=$(gcloud config get-value project 2>/dev/null); R=us-central1; S=instant-online-success; D=success-domain.com
+P=$(gcloud config get-value project 2>/dev/null)
+# A fresh Cloud Shell has no project set: set the site's project (a different project still stops below).
+[ -z "$P" ] && gcloud config set project studio-3817082963-bb722 >/dev/null 2>&1 && P=studio-3817082963-bb722
+R=us-central1; S=instant-online-success; D=success-domain.com
 # Never build a (paid) load balancer in the wrong project.
 [ "$P" = studio-3817082963-bb722 ] || { echo "STOP: Cloud Shell is set to project '$P'. Run: gcloud config set project studio-3817082963-bb722   then run this again."; exit 1; }
 gcloud run services describe $S --region $R >/dev/null 2>&1 || { echo "STOP: the site isn't deployed in $P yet. Run the keys one-liner first."; exit 1; }
