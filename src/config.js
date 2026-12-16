@@ -66,10 +66,12 @@ Object.defineProperty(config, 'businessAddress', { enumerable: true, get: () => 
 config.businessPhone = '702-526-1042';
 config.contactEmail = 'randymanrandyman6@gmail.com';
 config.description = 'INSTANT ONLINE SUCCESS builds and hosts websites for small businesses: build up to 3 sites with a chat builder and live preview, publish them, and manage them online.';
+// 2026-12-16: policy pages are served by this site (src/routes/legal.js); the older
+// copies on the us-west1 address are kept but no longer linked (they were out of date).
 config.links = {
-  terms: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/terms',
-  privacy: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/privacy',
-  refund: 'https://instant-online-success-site-pifn4x2yia-uw.a.run.app/refund',
+  terms: config.baseUrl + '/terms',
+  privacy: config.baseUrl + '/privacy',
+  refund: config.baseUrl + '/refund',
   // Cancel online: /cancel signs the member in and opens Dashboard -> Membership -> Cancel.
   cancel: config.baseUrl + '/cancel',
 };
