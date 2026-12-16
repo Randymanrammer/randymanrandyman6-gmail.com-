@@ -49,5 +49,10 @@ if command -v cloudshell >/dev/null 2>&1; then cloudshell open-workspace ~/ios-a
 echo "Antigravity: tap 'Antigravity: Sign in' at the bottom of the editor and sign in with your Google account."
 echo "Then it works on the same code (~/ios-app) and the same project ($P)."
 
+if [ -n "$MISSING" ] && [ -f ~/ios-app/deploy/find-keys.sh ]; then
+  say "Looking for keys you already saved under other names or in your other projects"
+  bash ~/ios-app/deploy/find-keys.sh
+fi
+
 say "5. Putting the site live with the keys from the cloud"
 DEPLOY_BRANCH=$BRANCH bash ~/ios-app/deploy/one-paste.sh
