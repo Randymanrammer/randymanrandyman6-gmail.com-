@@ -23,9 +23,10 @@ echo "(reads only; shows the kind of key and its last 4 characters, never the ke
 # Collect every secret version that looks like one of the needed keys: project|secret|version|kind|mode
 FOUND=$(mktemp); chmod 600 "$FOUND"; trap 'rm -f "$FOUND"' EXIT
 for PR in $P $(gcloud projects list --filter="lifecycleState=ACTIVE AND NOT projectId=$P" --format='value(projectId)' 2>/dev/null); do
-  for SN in $(gcloud secrets list --project="$PR" --format='value(name.basename())' 2>/dev/null); do
-    for VN in $(gcloud secrets versions list "$SN" --project="$PR" --filter=state:ENABLED --limit=5 --format='value(name.basename())' 2>/dev/null); do
-      V=$(gcloud secrets versions access "$VN" --secret="$SN" --project="$PR" 2>/dev/null | tr -d '[:space:]')
+  printf "  checking %s\n" "$PR"
+  for SN in $(gcloud secrets list --project="$PR" --quiet --format='value(name.basename())' 2>/dev/null); do
+    for VN in $(gcloud secrets versions list "$SN" --project="$PR" --quiet --filter=state:ENABLED --limit=5 --format='value(name.basename())' 2>/dev/null); do
+      V=$(gcloud secrets versions access "$VN" --secret="$SN" --project="$PR" --quiet 2>/dev/null | tr -d '[:space:]')
       K=$(kind "$V"); [ -n "$K" ] && case "$NEED" in *"${K%%:*}"*) echo "$PR|$SN|$VN|$K|${V: -4}" >> "$FOUND";; esac
       V=""
     done
@@ -44,7 +45,7 @@ for N in $NEED; do
     M=${K#*:}
     read -rp "  $N: found a ${M:+$M }key ending ...$LAST in $PR / $SN (version $VN). Use it? [Y/n] " A < /dev/tty
     case "$A" in n|N|no|No) continue;; esac
-    gcloud secrets versions access "$VN" --secret="$SN" --project="$PR" 2>/dev/null | tr -d '[:space:]' | save "$N" \
+    gcloud secrets versions access "$VN" --secret="$SN" --project="$PR" --quiet 2>/dev/null | tr -d '[:space:]' | save "$N" \
       && { echo "  saved $N"; [ "$N" = STRIPE_SECRET_KEY ] && MODE=$M; break; } || echo "  NOT saved: $N (Google Cloud refused it)"
   done <<< "$L"
 done
