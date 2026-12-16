@@ -47,8 +47,8 @@ if ! printf '%s\n' "$OUT" | grep -q 'All test files passed'; then
 fi
 echo "Governor check passed."
 
-say "MASTER 4 of 7. Keys already in Google Cloud (names only)"
-bash ~/ios-app/deploy/find-keys.sh
+say "MASTER 4 of 7. Secret vault (Secret Manager): connect the keys you already saved (names only)"
+bash ~/ios-app/deploy/connect-vault.sh
 
 say "MASTER 5 of 7. Putting the site live"
 DEPLOY_BRANCH=$BRANCH bash ~/ios-app/deploy/one-paste.sh

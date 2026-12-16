@@ -109,7 +109,8 @@ case "$T" in
 esac
 
 exists(){ gcloud secrets describe "$1" >/dev/null 2>&1; }
-missing(){ exists "$1" || return 0
+missing(){ [ -f ~/.ios-secret-map ] && grep -q "^$1=" ~/.ios-secret-map && return 1  # connected to the vault (connect-vault.sh)
+  exists "$1" || return 0
   if V=$(gcloud secrets versions access latest --secret="$1" 2>/dev/null); then [ -z "$V" ] || [ "$V" = "not-set" ]; return; fi
   [ -z "$(gcloud secrets versions list "$1" --filter=state:ENABLED --limit=1 --format='value(name)' 2>/dev/null)" ]; }
 save(){ if exists "$1"; then gcloud secrets versions add "$1" --data-file=- >/dev/null; else gcloud secrets create "$1" --data-file=- --replication-policy=automatic >/dev/null; fi && echo "saved $1" || echo "NOT saved: $1 (Google Cloud refused it)"; }

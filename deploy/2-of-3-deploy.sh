@@ -19,14 +19,18 @@ if [ -d ~/ios-app/.git ]; then git -C ~/ios-app fetch -q origin $B && git -C ~/i
 cd ~/ios-app
 # Shared signing key for the Master Bot Console link. Made once, lives only in Secret Manager.
 gcloud secrets describe BOT_SHARED_KEY >/dev/null 2>&1 || openssl rand -hex 32 | tr -d '\n' | gcloud secrets create BOT_SHARED_KEY --data-file=- --quiet >/dev/null
-SEC=""; for N in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET GEMINI_API_KEY RESEND_API_KEY GITHUB_TOKEN CRON_SECRET TOKEN_ENCRYPTION_KEY BUSINESS_MAILING_ADDRESS BOT_SHARED_KEY; do SEC="$SEC,$N=$N:latest"; done
+# Vault connections made by connect-vault.sh (~/.ios-secret-map: NAME=projects/PR/secrets/SN:VERSION) win over NAME:latest.
+MAP=~/.ios-secret-map; mref(){ [ -f "$MAP" ] && grep "^$1=" "$MAP" | tail -1 | cut -d= -f2-; }
+sval(){ local R0; R0=$(mref "$1"); if [ -n "$R0" ]; then gcloud secrets versions access "${R0##*:}" --secret="$(echo "$R0" | cut -d/ -f4 | cut -d: -f1)" --project="$(echo "$R0" | cut -d/ -f2)" 2>/dev/null
+  else gcloud secrets versions access latest --secret="$1" 2>/dev/null; fi; }
+SEC=""; for N in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET GEMINI_API_KEY RESEND_API_KEY GITHUB_TOKEN CRON_SECRET TOKEN_ENCRYPTION_KEY BUSINESS_MAILING_ADDRESS BOT_SHARED_KEY; do SEC="$SEC,$N=$(mref $N || true)"; [ -n "$(mref $N)" ] || SEC="$SEC$N:latest"; done
 gcloud run deploy $S --source . --region $R --service-account $SA --allow-unauthenticated --set-secrets "${SEC#,}" \
   --update-env-vars STORE=firestore,DOMAIN=success-domain.com,GOOGLE_CLOUD_PROJECT=$P,FIRESTORE_PROJECT_ID=$DP,OWNER_EMAIL=$OWNER,BUILD_RECORDS_REPO=Randymanrammer/ios-build-records --quiet
 URL=$(gcloud run services describe $S --region $R --format='value(status.url)')
 CUR=$(gcloud run services describe $S --region $R --format=json | python3 -c 'import sys,json;e=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env",[]);print(next((x.get("value","") for x in e if x["name"]=="BASE_URL"),""))')
 [[ $CUR == https://success-domain.com ]] || gcloud run services update $S --region $R --update-env-vars BASE_URL=$URL --quiet
 [[ $CUR == https://success-domain.com ]] && URL=$CUR
-SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY)
+SK=$(sval STRIPE_SECRET_KEY)
 WH=$(gcloud secrets versions access latest --secret=STRIPE_WEBHOOK_SECRET)
 # Connect the Stripe webhook in whichever mode the saved key is (test or live). Test and live each need their own
 # webhook; it is only created when this Stripe mode has none for this site yet, so re-running never makes duplicates.
