@@ -59,6 +59,9 @@ Easiest, one line (keys + database + deploy + Stripe test-mode check + health ch
 GitHub in once inside Cloud Shell, so the deploy keeps working after this repo is made private. The scripts that
 `git clone` from GitHub call `gh_ready` for the same reason.)
 Then the domain: `bash ~/ios-app/deploy/3-of-3-domain.sh #`
+All-in-one go live (2026-12-18, `deploy/go-live.sh`): domain first, then the 10 key names (SET/EMPTY/MISSING, never values), then
+`one-paste.sh` (asks only for missing keys, deploys `$DEPLOY_BRANCH`), then 10 curl checks on success-domain.com and the Cloud Run address:
+`gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w; bash <(gh api -H "Accept: application/vnd.github.raw" "repos/Randymanrammer/randymanrandyman6-gmail.com-/contents/deploy/go-live.sh?ref=claude/lucid-brahmagupta-77ds6k") #`
 Database (2026-12-15): the main project hit Google's per-project database limit (AI Studio made many `ai-studio-...`
 databases; none are deleted). When `(default)` can't be made there, `one-paste.sh` makes data project
 `ios-data-3817082963` (same billing account) with its own `(default)` Firestore, gives `ios-app@` `roles/datastore.user`
