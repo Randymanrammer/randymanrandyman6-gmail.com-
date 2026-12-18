@@ -47,11 +47,24 @@ say "2. Keys in Secret Manager (names only, never values)"
 # state: SET / EMPTY (placeholder "not-set") / MISSING
 st(){ gcloud secrets describe "$1" >/dev/null 2>&1 || { echo MISSING; return; }
   local v; v=$(gcloud secrets versions access latest --secret="$1" 2>/dev/null)
-  if [ -z "$v" ] || [ "$v" = not-set ]; then echo EMPTY; else echo SET; fi; v=""; }
+  if [ -z "$v" ] || [ "$v" = not-set ]; then echo EMPTY; v=""; return; fi
+  # Wrong-value check (shows only the problem, never the value): an email or wrong start where a key belongs.
+  local w=""
+  case "$1" in
+    STRIPE_SECRET_KEY) case "$v" in sk_*|rk_*) ;; *) w="should start with sk_";; esac;;
+    STRIPE_PUBLISHABLE_KEY) case "$v" in pk_*) ;; *) w="should start with pk_";; esac;;
+    STRIPE_WEBHOOK_SECRET) case "$v" in whsec_*) ;; *) w="should start with whsec_";; esac;;
+    RESEND_API_KEY) case "$v" in re_*) ;; *) w="should start with re_";; esac;;
+  esac
+  [ "$1" != BUSINESS_MAILING_ADDRESS ] && case "$v" in *@*) w="looks like an EMAIL, not a key";; esac
+  case "$v" in *" "*) [ "$1" != BUSINESS_MAILING_ADDRESS ] && w="${w:-has a space in it}";; esac
+  if [ -n "$w" ]; then echo "WRONG VALUE ($w)"; else echo SET; fi; v=""; }
 for N in STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET GEMINI_API_KEY RESEND_API_KEY GITHUB_TOKEN CRON_SECRET TOKEN_ENCRYPTION_KEY BUSINESS_MAILING_ADDRESS BOT_SHARED_KEY; do
   printf '  %-26s %s\n' "$N" "$(st $N)"; done
 SK=$(gcloud secrets versions access latest --secret=STRIPE_SECRET_KEY 2>/dev/null)
 case "$SK" in sk_live_*|rk_live_*) echo "  Stripe mode: LIVE (real payments)";; sk_test_*|rk_test_*) echo "  Stripe mode: TEST (no real money)";; *) echo "  Stripe mode: not connected";; esac; SK=""
+echo "  WRONG VALUE: fix it with this line (it hides what you paste), then paste the go-live line again:"
+echo "    read -rsp 'Paste the right value: ' V; printf %s \"\$V\" | gcloud secrets versions add NAME --data-file=-; V=   (put the key's name where it says NAME)"
 echo "  EMPTY or MISSING keys are asked for in step 3. Keys saved under other names (for example in AI Studio) are NOT seen by the site."
 
 say "3. Deploy (keys check, database, deploy, Stripe webhook, bots) - about 5 minutes"
