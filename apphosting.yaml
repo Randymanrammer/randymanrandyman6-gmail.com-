@@ -1,0 +1,15 @@
+# Firebase App Hosting settings. No keys here: a missing key only shows "Not connected".
+runConfig:
+  minInstances: 0
+  maxInstances: 2
+  memoryMiB: 512
+env:
+  - variable: DOMAIN
+    value: success-domains.com
+    availability: [RUNTIME]
+  - variable: BASE_URL
+    value: https://www.success-domains.com
+    availability: [RUNTIME]
+  - variable: STORE
+    value: firestore
+    availability: [RUNTIME]

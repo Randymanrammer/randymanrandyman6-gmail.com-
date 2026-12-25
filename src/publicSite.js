@@ -145,7 +145,7 @@ async function hostRouter(req, res, next) {
     if (!sub || ['www', 'app', 'status'].includes(sub)) return next();
     site = await sites.siteBySlug(sub);
     if (!site) return res.status(404).send(sites.offlinePage('missing'));
-  } else if (host && host !== config.domain && !host.endsWith('.run.app') && !['localhost', '127.0.0.1'].includes(host) && !host.startsWith('127.')) {
+  } else if (host && host !== config.domain && !host.endsWith('.run.app') && !host.endsWith('.hosted.app') && !['localhost', '127.0.0.1'].includes(host) && !host.startsWith('127.')) {
     const d = (await store.where('domains', 'host', host)).find((x) => x.status === 'verified');
     if (!d) return next();
     site = await store.get('sites', d.siteId);
