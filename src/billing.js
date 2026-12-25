@@ -279,6 +279,8 @@ async function handleEvent(event) {
   const o = event.data.object;
   switch (event.type) {
     case 'checkout.session.completed': {
+      // Network store order (one-time digital download): paid only from this signed event.
+      if (o.metadata?.kind === 'network_order') { await require('./network').markPaid(o); break; }
       if (o.subscription) await syncSubscription(await s.subscriptions.retrieve(o.subscription), 'stripe:checkout');
       break;
     }

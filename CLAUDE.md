@@ -82,6 +82,25 @@ Stripe keys: Randy approved live mode on 2026-11-30. The setup scripts accept te
 (`sk_live_`/`pk_live_`) keys; `2-of-3-deploy.sh` connects the webhook for whichever mode is saved (one per mode, no duplicates).
 The automatic test payment (`npm run test:item20`) only ever runs with a TEST key. Don't change this handling without Randy.
 
+## Network sites (Randy, 2026-12-20)
+Randy's own 10 niche stores of digital products, run inside this site (no new Cloud project or database).
+Niches come from the doc "100 legitimate ways to make money with digital products".
+Code: `src/network.js` (stores, content check, orders, analytics), `src/routes/network.js` (pages), `test/network-test.js`.
+- Owner console -> **Network sites** (`/owner/network`, owner-only on the server). Public store: `/n/[store]`.
+- All 10 start **OFF**. A store turns on only when it passes the content check (Governor banned lists + no income
+  promises, no fake "best seller"/urgency), has a written refund policy, and has at least one product with a price
+  and an https delivery link. Products without both show "Coming soon" and can't be bought. Editing in banned
+  wording switches a live store OFF.
+- Buying = Stripe Checkout `mode=payment` (one time). An order is paid ONLY from the signed webhook
+  (`metadata.kind=network_order`, amount and currency must match); it never creates a membership. The download
+  link shows only on the paid order page (secret per-order link) and in the receipt email. No refunds run from here.
+- "Write descriptions with AI" fills drafts (Gemini); Randy reads them before tapping Save.
+- Analytics: views (bots skipped) and sales per store for the last 30 days on the console; optional Google
+  Analytics ID (G-XXXXXXX) per store.
+- Collections: `network_sites`, `network_orders`, `network_stats`.
+ONLY RANDY CAN DO (network sites): make each product file and put it somewhere with an https link; write each
+store's refund policy; then tap Turn on. Deploy this branch with the normal one-paste deploy (`DEPLOY_BRANCH`).
+
 ## Keys (names only - values live in Secret Manager)
 Secrets: `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`,
 `RESEND_API_KEY`, `GITHUB_TOKEN`, `CRON_SECRET`, `TOKEN_ENCRYPTION_KEY`, `BUSINESS_MAILING_ADDRESS`, `BOT_SHARED_KEY`.
