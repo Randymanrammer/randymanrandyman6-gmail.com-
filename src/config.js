@@ -26,8 +26,12 @@ const config = {
   ownerEmailSha256: 'bd204da868f925fdc724ad76b0ba3cee681f17e3a7895dad9b2ead78d75d4b54',
   // Where owner alerts are sent. Set by the deploy script from the Cloud Shell login.
   ownerEmail: (process.env.OWNER_EMAIL || '').trim().toLowerCase(),
-  domain: process.env.DOMAIN || 'success-domain.com',
+  // Main address (Randy, 2026-12-24): www.success-domains.com. Set BASE_URL=https://www.success-domains.com when it points here.
+  domain: process.env.DOMAIN || 'success-domains.com',
+  // Older addresses that forward to the main one (comma-separated).
+  oldDomains: (process.env.OLD_DOMAINS ?? 'success-domain.com').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
   baseUrl: (process.env.BASE_URL || 'http://localhost:8080').replace(/\/$/, ''),
+  // Sender stays on the first domain until the new one is verified with Resend; changing it early would break sign-in emails.
   emailFrom: process.env.EMAIL_FROM || 'INSTANT ONLINE SUCCESS <hello@success-domain.com>',
   store: process.env.STORE || (process.env.K_SERVICE ? 'firestore' : 'memory'),
   port: Number(process.env.PORT || 8080),
@@ -52,7 +56,7 @@ config.disclosure =
   '$4.99 today, then $100.00/month starting 30 days later for up to 3 sites, plus $25/month for each site after 3. Cancel anytime online.';
 // Randy hosts every member site (Randy, 2026-12-13: "Randy DOES host").
 config.hostingNote =
-  'Hosting included: we host every site you publish at your-site.success-domain.com or your own domain.';
+  'Hosting included: we host every site you publish at your-site.success-domains.com or your own domain.';
 // Refund Option B (Randy, 2026-12-13).
 config.refundNote =
   'The $4.99 is refundable only before you start building (before you create your first site), never after. Cancel before you start building and your plan ends right away, the $100.00/month never starts, and your $4.99 refund is sent for approval.';

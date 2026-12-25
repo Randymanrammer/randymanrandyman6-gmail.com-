@@ -114,9 +114,30 @@ async function assistant(site, doc, req, res) {
   res.json({ answer: r.ok ? r.text : r.reason === 'AI: Not connected' ? 'The AI assistant is not connected yet. Please use the contact details on this site.' : 'Sorry, the AI assistant cannot answer right now. Please use the contact details on this site.' });
 }
 
+// Where an older address (or the main domain without www) should send a visitor, or null.
+// Only switches on once BASE_URL is https://www.DOMAIN, so nobody is sent to an address that isn't this site yet.
+// Page views only: form posts, the Stripe webhook and /api keep working on every address.
+function forwardTo(host, req) {
+  if (config.baseUrl !== `https://www.${config.domain}`) return null;
+  if (!['GET', 'HEAD'].includes(req.method) || /^\/(api|webhooks|healthz)(\/|$)/.test(req.path)) return null;
+  if (host === config.domain) return config.baseUrl + req.originalUrl;
+  for (const old of config.oldDomains) {
+    if (old === config.domain) continue;
+    if (host === old || host === `www.${old}`) return config.baseUrl + req.originalUrl;
+    if (host.endsWith('.' + old)) {
+      const sub = host.slice(0, -old.length - 1);
+      if (!/^[a-z0-9-]+$/.test(sub)) return null;
+      return subdomainsLive() ? `https://${sub}.${config.domain}${req.originalUrl}` : `${config.baseUrl}/s/${sub}${req.originalUrl}`;
+    }
+  }
+  return null;
+}
+
 // Host-based routing: [site].DOMAIN and verified custom domains.
 async function hostRouter(req, res, next) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0].toLowerCase();
+  const forward = forwardTo(host, req);
+  if (forward) return res.redirect(301, forward);
   const suffix = '.' + config.domain;
   let site = null;
   if (host.endsWith(suffix)) {

@@ -104,7 +104,7 @@ function home({ stripeConnected, user, ref }) {
   ${buyButton()}
   <ul class="checks"><li>Up to 3 sites</li><li>Hosting included</li><li>Cancel anytime online</li></ul>
 </div>
-<div class="mock" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-site.success-domain.com</span></div>
+<div class="mock" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>your-site.success-domains.com</span></div>
   <div class="pg"><div class="ln" style="width:30%"></div><b>Your Business Name</b><div class="ln" style="width:90%"></div><div class="ln" style="width:70%"></div><span class="cta">Book now</span>
   <div class="row3"><i></i><i></i><i></i></div></div></div>
 </div></section>
@@ -114,7 +114,7 @@ function home({ stripeConnected, user, ref }) {
   <div class="steps">
     <div><h3>Join</h3><p>Sign up online with your email. You pay $4.99 today; the monthly plan starts 30 days later.</p></div>
     <div><h3>Build</h3><p>Chat with the builder and see your site in a live preview. Pick a multi-page website or a one-page landing page.</p></div>
-    <div><h3>Publish</h3><p>Go live at your-site.success-domain.com or your own domain. We host it for you.</p></div>
+    <div><h3>Publish</h3><p>Go live at your-site.success-domains.com or your own domain. We host it for you.</p></div>
   </div>
 </div></section>
 
